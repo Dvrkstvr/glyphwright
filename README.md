@@ -49,3 +49,14 @@ GPL-3.0-or-later. See [LICENSE](LICENSE).
 Bump `mod_version` in `gradle.properties` and merge to `main`. GitHub Actions builds the jar, tags
 `v<version>` and attaches the jar to a GitHub Release, ready to drop into a server's `mods` folder.
 Pushing a `v*` tag by hand works too.
+
+## Auto-update in Prism Launcher (for you and friends)
+
+1. Install **All the Mods 10** in Prism (Add Instance → CurseForge), same version as the server.
+2. Right-click the instance → Edit → Settings → **Custom commands** → enable, and set **Pre-launch command** to:
+
+   ```
+   powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://raw.githubusercontent.com/Dvrkstvr/glyphwright/main/tools/update-glyphwright.ps1 | iex"
+   ```
+
+3. Press Play. Every launch checks the latest release and swaps in the new jar.
