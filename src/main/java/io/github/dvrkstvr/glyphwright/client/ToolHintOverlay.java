@@ -12,6 +12,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -43,13 +44,15 @@ public final class ToolHintOverlay {
         ToolPreview preview = ToolPreview.current(mc);
         if (preview == null) return;
 
-        List<Component> lines = lines(preview);
         Font font = mc.font;
         int right = graphics.guiWidth() / 2 - HOTBAR_CLEARANCE;
-        int y = graphics.guiHeight() - 4 - lines.size() * LINE_HEIGHT;
-        for (Component line : lines) {
-            int x = Math.max(2, right - font.width(line));
-            graphics.drawString(font, line, x, y, 0xFFFFFF, true);
+        if (right < 40) return; // No room beside the hotbar at this GUI scale.
+        // Wrap long lines (big GUI scale, long modded block names) instead of running into the hotbar.
+        List<FormattedCharSequence> rows = new ArrayList<>();
+        for (Component line : lines(preview)) rows.addAll(font.split(line, right - 2));
+        int y = graphics.guiHeight() - 4 - rows.size() * LINE_HEIGHT;
+        for (FormattedCharSequence row : rows) {
+            graphics.drawString(font, row, right - font.width(row), y, 0xFFFFFF, true);
             y += LINE_HEIGHT;
         }
     }
@@ -83,6 +86,8 @@ public final class ToolHintOverlay {
                 default -> "hud.glyphwright.not_loaded";
             };
             out.add(Component.translatable(key, p.tool().tier().maxBlocks()).withStyle(ChatFormatting.RED));
+        } else if (!p.aiming()) {
+            out.add(Component.translatable("hud.glyphwright.aim").withStyle(ChatFormatting.GRAY));
         } else if (p.block() == null) {
             out.add(Component.translatable("hud.glyphwright.need_block").withStyle(ChatFormatting.RED));
         } else if (p.missingBlocks()) {

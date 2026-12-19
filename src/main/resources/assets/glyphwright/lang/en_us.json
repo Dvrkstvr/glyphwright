@@ -44,5 +44,6 @@
   "hud.glyphwright.too_far": "Too far from the start point",
   "hud.glyphwright.not_loaded": "Part of the shape is in unloaded land",
   "hud.glyphwright.sneak_undo": "Sneak+scroll: shape · Sneak+right-click: undo",
-  "hud.glyphwright.sneak_clear": "Sneak+scroll: shape · Sneak+right-click: clear start"
+  "hud.glyphwright.sneak_clear": "Sneak+scroll: shape · Sneak+right-click: clear start",
+  "hud.glyphwright.aim": "Aim at a block to build"
 }

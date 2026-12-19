@@ -27,10 +27,11 @@ import org.jetbrains.annotations.Nullable;
  * @param plan       the planned build, or null when there is no start point
  * @param block      the block that would be placed, or null if there is none
  * @param affordable how many of that block the player can use ({@link Integer#MAX_VALUE} when free)
+ * @param aiming     the crosshair is on a block, so a right-click would actually do something
  */
 public record ToolPreview(GlyphToolItem tool, ItemStack held, ShapeMode shape, @Nullable BlockPos anchor,
                           @Nullable BlockPos end, @Nullable Shapes.Plan plan, @Nullable BlockItem block,
-                          int affordable) {
+                          int affordable, boolean aiming) {
 
     public boolean free() {
         return affordable == Integer.MAX_VALUE;
@@ -71,7 +72,8 @@ public record ToolPreview(GlyphToolItem tool, ItemStack held, ShapeMode shape, @
         } else {
             affordable = PlayerInventorySource.countUsable(player, block);
         }
-        return new ToolPreview(tool, held, GlyphToolItem.shape(held), anchor, end, plan, block, affordable);
+        return new ToolPreview(tool, held, GlyphToolItem.shape(held), anchor, end, plan, block, affordable,
+                target != null);
     }
 
     private record PlanKey(Level level, BlockPos anchor, BlockPos end, ShapeMode shape, int max, long tick) {}
