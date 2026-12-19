@@ -348,11 +348,11 @@ public class GlyphToolItem extends Item {
     }
 
     /** Players in creative game mode build for free with any tier, like vanilla placement. */
-    private BlockSource sourceFor(ServerPlayer player) {
+    public BlockSource sourceFor(ServerPlayer player) {
         return player.getAbilities().instabuild ? CreativeSource.INSTANCE : tier.source();
     }
 
-    private CostPolicy costFor(ServerPlayer player) {
+    public CostPolicy costFor(ServerPlayer player) {
         return player.getAbilities().instabuild ? FreeCost.INSTANCE : tier.cost();
     }
 

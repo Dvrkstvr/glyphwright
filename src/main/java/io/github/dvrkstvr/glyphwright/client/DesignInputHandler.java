@@ -2,11 +2,15 @@
 package io.github.dvrkstvr.glyphwright.client;
 
 import io.github.dvrkstvr.glyphwright.Glyphwright;
+import io.github.dvrkstvr.glyphwright.blueprint.BlueprintBuilder;
 import io.github.dvrkstvr.glyphwright.blueprint.ClientBlueprint;
+import io.github.dvrkstvr.glyphwright.network.BuildGhostPayload;
 import io.github.dvrkstvr.glyphwright.network.DesignActionPayload;
 import io.github.dvrkstvr.glyphwright.tool.GlyphToolItem;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -29,7 +33,11 @@ public final class DesignInputHandler {
     @SubscribeEvent
     public static void onClick(InputEvent.InteractionKeyMappingTriggered event) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || !ClientBlueprint.designActive()) return;
+        if (mc.player == null) return;
+        if (!ClientBlueprint.designActive()) {
+            buildClick(mc, event);
+            return;
+        }
         // The real world is off limits while designing: swallow every click, tool or not.
         event.setCanceled(true);
         event.setSwingHand(false);
@@ -51,12 +59,30 @@ public final class DesignInputHandler {
         event.setSwingHand(action != DesignActionPayload.PICK);
     }
 
+    /** Build mode: right-clicking a ghost you can reach builds it (sneak keeps the tool's own sneak actions). */
+    private static void buildClick(Minecraft mc, InputEvent.InteractionKeyMappingTriggered event) {
+        if (!event.isUseItem() || event.getHand() != InteractionHand.MAIN_HAND || mc.player.isShiftKeyDown()) return;
+        if (!(mc.player.getMainHandItem().getItem() instanceof GlyphToolItem) || ClientBlueprint.ghosts().isEmpty()) return;
+        DesignRaycast.Hit aim = DesignRaycast.pick(mc.player, 1f, mc.player.blockInteractionRange());
+        if (aim == null || !aim.ghost()) return;
+        BlockPos pos = aim.hit().getBlockPos();
+        BlockState ghost = ClientBlueprint.get(pos);
+        if (ghost == null || !BlueprintBuilder.unbuilt(mc.level, pos, ghost)) return;
+        PacketDistributor.sendToServer(new BuildGhostPayload(pos));
+        event.setCanceled(true);
+        event.setSwingHand(true);
+    }
+
     /** Don't outline the real block behind a ghost you're aiming at; the ghost gets its own outline. */
     @SubscribeEvent
     public static void onHighlight(RenderHighlightEvent.Block event) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || !ClientBlueprint.designActive()) return;
-        DesignRaycast.Hit aim = DesignRaycast.pick(mc.player, mc.getTimer().getGameTimeDeltaPartialTick(true));
+        if (mc.player == null || ClientBlueprint.ghosts().isEmpty()) return;
+        float pt = mc.getTimer().getGameTimeDeltaPartialTick(true);
+        DesignRaycast.Hit aim = ClientBlueprint.designActive()
+                ? DesignRaycast.pick(mc.player, pt)
+                : mc.player.getMainHandItem().getItem() instanceof GlyphToolItem
+                        ? DesignRaycast.pick(mc.player, pt, mc.player.blockInteractionRange()) : null;
         if (aim != null && aim.ghost()) event.setCanceled(true);
     }
 

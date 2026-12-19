@@ -20,25 +20,29 @@ public final class DesignRaycast {
 
     private DesignRaycast() {}
 
-    private record Key(Vec3 eye, Vec3 dir, int version, long time) {}
+    private record Key(Vec3 eye, Vec3 dir, int version, long time, double reach) {}
 
     private static Key lastKey;
     private static Hit lastHit;
 
-    /** The renderer, the outline and the HUD all ask every frame; work it out once per view. */
+    /** Design mode aim, with Design reach. */
     public static @Nullable Hit pick(Player player, float partialTick) {
+        return pick(player, partialTick, DesignMode.REACH);
+    }
+
+    /** The renderer, the outline and the HUD all ask every frame; work it out once per view. */
+    public static @Nullable Hit pick(Player player, float partialTick, double reach) {
         Vec3 eye = player.getEyePosition(partialTick);
         Vec3 dir = player.getViewVector(partialTick);
-        Key key = new Key(eye, dir, ClientBlueprint.version(), player.level().getGameTime());
+        Key key = new Key(eye, dir, ClientBlueprint.version(), player.level().getGameTime(), reach);
         if (!key.equals(lastKey)) {
-            lastHit = compute(player, eye, dir);
+            lastHit = compute(player, eye, dir, reach);
             lastKey = key;
         }
         return lastHit;
     }
 
-    private static @Nullable Hit compute(Player player, Vec3 eye, Vec3 dir) {
-        double reach = DesignMode.REACH;
+    private static @Nullable Hit compute(Player player, Vec3 eye, Vec3 dir, double reach) {
         BlockHitResult real = player.level().clip(new ClipContext(eye, eye.add(dir.scale(reach)),
                 ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, player));
         double realDist = real.getType() == HitResult.Type.MISS ? reach : real.getLocation().distanceTo(eye);

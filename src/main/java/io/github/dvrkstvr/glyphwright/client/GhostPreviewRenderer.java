@@ -4,6 +4,7 @@ package io.github.dvrkstvr.glyphwright.client;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import io.github.dvrkstvr.glyphwright.Glyphwright;
+import io.github.dvrkstvr.glyphwright.blueprint.BlueprintBuilder;
 import io.github.dvrkstvr.glyphwright.engine.ShapeMode;
 import io.github.dvrkstvr.glyphwright.engine.Shapes;
 import io.github.dvrkstvr.glyphwright.tool.GlyphToolItem;
@@ -56,6 +57,10 @@ public final class GhostPreviewRenderer {
         Minecraft mc = Minecraft.getInstance();
         ToolPreview preview = ToolPreview.current(mc);
         if (preview == null) return;
+        if (preview.build() != null) {
+            renderBuild(mc, event, preview.build());
+            return;
+        }
         if (preview.paste() != null || (preview.shape() == ShapeMode.COPY && preview.boxMin() != null)) {
             renderClipboard(mc, event, preview);
             return;
@@ -170,6 +175,23 @@ public final class GhostPreviewRenderer {
     /** The block-aligned box spanning both corners. */
     private static AABB bounds(BlockPos a, BlockPos b) {
         return AABB.encapsulatingFullBlocks(a, b);
+    }
+
+    /** Build mode: outline the ghosts a click would build (green) and the joined ones you can't afford (red). */
+    private static void renderBuild(Minecraft mc, RenderLevelStageEvent event, BlueprintBuilder.Plan build) {
+        Vec3 cam = event.getCamera().getPosition();
+        PoseStack pose = event.getPoseStack();
+        MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
+        pose.pushPose();
+        pose.translate(-cam.x, -cam.y, -cam.z);
+        VertexConsumer lines = buffers.getBuffer(RenderType.lines());
+        int n = 0;
+        for (Placement p : build.placements()) {
+            if (n++ >= MAX_OUTLINED_GHOSTS * 2) break;
+            LevelRenderer.renderLineBox(pose, lines, new AABB(p.pos()).inflate(0.006), 0.4f, 1f, 0.55f, 0.85f);
+        }
+        pose.popPose();
+        buffers.endBatch(RenderType.lines());
     }
 
     private static void outline(Minecraft mc, RenderLevelStageEvent event, BlockPos pos, float r, float g, float b) {

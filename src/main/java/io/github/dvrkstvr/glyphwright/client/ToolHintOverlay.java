@@ -3,6 +3,7 @@ package io.github.dvrkstvr.glyphwright.client;
 
 import io.github.dvrkstvr.glyphwright.Glyphwright;
 import io.github.dvrkstvr.glyphwright.GlyphwrightClientConfig;
+import io.github.dvrkstvr.glyphwright.blueprint.BlueprintBuilder;
 import io.github.dvrkstvr.glyphwright.blueprint.ClientBlueprint;
 import io.github.dvrkstvr.glyphwright.engine.Clipboard;
 import io.github.dvrkstvr.glyphwright.engine.PasteSettings;
@@ -67,6 +68,7 @@ public final class ToolHintOverlay {
 
     static List<Component> lines(ToolPreview p) {
         if (p.design()) return designLines(p);
+        if (p.build() != null) return buildLines(p);
         if (p.shape().isClipboard()) return clipboardLines(p);
         List<Component> out = new ArrayList<>();
 
@@ -249,5 +251,30 @@ public final class ToolHintOverlay {
         return n == 0
                 ? Component.translatable("hud.glyphwright.design_nothing").withStyle(ChatFormatting.GRAY)
                 : Component.translatable("hud.glyphwright.design_place", n).withStyle(ChatFormatting.AQUA);
+    }
+
+    private static List<Component> buildLines(ToolPreview p) {
+        List<Component> out = new ArrayList<>();
+        BlueprintBuilder.Plan build = p.build();
+        Component sep = Component.literal(" · ").withStyle(ChatFormatting.DARK_GRAY);
+        MutableComponent head = Component.translatable("hud.glyphwright.blueprint").withStyle(ChatFormatting.AQUA);
+        if (p.block() != null) head.append(sep).append(p.block().getDescription().copy().withStyle(ChatFormatting.WHITE));
+        out.add(head);
+        if (build.nothing()) {
+            out.add(build.shortItem() == null
+                    ? Component.translatable("hud.glyphwright.aim").withStyle(ChatFormatting.GRAY)
+                    : Component.translatable("hud.glyphwright.build_missing", build.shortItem().getDescription())
+                            .withStyle(ChatFormatting.RED));
+        } else {
+            out.add(Component.translatable("hud.glyphwright.build_click", build.placements().size()).withStyle(ChatFormatting.GREEN));
+            if (build.shortItem() != null) {
+                out.add(Component.translatable("hud.glyphwright.build_short", build.shortBy(), build.shortItem().getDescription())
+                        .withStyle(ChatFormatting.GOLD));
+            }
+        }
+        out.add(Component.translatable("hud.glyphwright.sneak_undo").withStyle(ChatFormatting.GRAY));
+        out.add(Component.translatable("hud.glyphwright.blueprint_count", ClientBlueprint.ghosts().size())
+                .withStyle(ChatFormatting.DARK_AQUA));
+        return out;
     }
 }

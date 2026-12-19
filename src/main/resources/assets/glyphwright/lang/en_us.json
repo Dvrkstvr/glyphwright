@@ -118,5 +118,12 @@
   "hud.glyphwright.design_nothing": "No room for ghosts here",
   "hud.glyphwright.design_place": "Right-click: place %s ghosts",
   "message.glyphwright.design_not_safe": "Stand on solid ground, out of water, lava and fire, to start Design mode.",
-  "message.glyphwright.design_in_combat": "You can't start Design mode right after taking damage."
+  "message.glyphwright.design_in_combat": "You can't start Design mode right after taking damage.",
+  "hud.glyphwright.blueprint": "Blueprint",
+  "hud.glyphwright.build_click": "Right-click: build %s ghosts from your inventory",
+  "hud.glyphwright.build_short": "%s more need %s",
+  "hud.glyphwright.build_missing": "You have no %s",
+  "message.glyphwright.build_missing": "You have no %s for that ghost.",
+  "message.glyphwright.build_partial": "Building %s ghosts; %s more need %s.",
+  "message.glyphwright.build_ghosts": "Building %s ghosts."
 }

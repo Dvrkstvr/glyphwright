@@ -117,6 +117,7 @@ public final class DesignMode {
             LAST_INSIDE.remove(id);
             LAST_ACTION.remove(id);
             LAST_TOGGLE.remove(id);
+            BlueprintBuilder.forget(id);
         });
         bus.addListener(PlayerEvent.PlayerChangedDimensionEvent.class, e -> {
             if (e.getEntity() instanceof ServerPlayer sp) sync(sp);
@@ -660,7 +661,14 @@ public final class DesignMode {
         Blueprint bp = blueprint(sp);
         ctx.getSource().sendSuccess(() -> Component.translatable("message.glyphwright.blueprint_info", bp.size(),
                 GlyphwrightConfig.BLUEPRINT_MAX_GHOSTS.get()), false);
-        bp.materials().entrySet().stream()
+        // Only what still has to be built (loaded ghosts not yet matched in the world).
+        Map<net.minecraft.world.item.Item, Integer> needed = new HashMap<>();
+        for (Map.Entry<BlockPos, BlockState> e : bp.ghosts().entrySet()) {
+            if (!BlueprintBuilder.unbuilt(sp.level(), e.getKey(), e.getValue())) continue;
+            net.minecraft.world.item.Item item = Clipboard.itemFor(e.getValue());
+            if (item != null) needed.merge(item, 1, Integer::sum);
+        }
+        needed.entrySet().stream()
                 .sorted((a, b) -> Integer.compare(b.getValue(), a.getValue()))
                 .limit(12)
                 .forEach(e -> ctx.getSource().sendSuccess(() -> Component.literal("  " + e.getValue() + " × ")

@@ -2,6 +2,7 @@
 package io.github.dvrkstvr.glyphwright.client;
 
 import io.github.dvrkstvr.glyphwright.GlyphwrightConfig;
+import io.github.dvrkstvr.glyphwright.blueprint.BlueprintBuilder;
 import io.github.dvrkstvr.glyphwright.blueprint.ClientBlueprint;
 import io.github.dvrkstvr.glyphwright.blueprint.DesignMode;
 import io.github.dvrkstvr.glyphwright.engine.Clipboard.PastePlan;
@@ -46,12 +47,13 @@ import org.jetbrains.annotations.Nullable;
  * @param shortfall  for a paste: the first block you don't have enough of, and how many are missing
  * @param state      the exact state ghosts show (Design mode orients it like a real placement), or null for the default
  * @param design     this is a Design-mode preview: free ghosts, not a real build
+ * @param build      Build mode: you aim at a ghost, and this is what a right-click builds from it
  */
 public record ToolPreview(GlyphToolItem tool, ItemStack held, ShapeMode shape, @Nullable BlockPos anchor,
                           @Nullable BlockPos end, @Nullable Shapes.Plan plan, @Nullable BlockItem block,
                           int affordable, boolean aiming, @Nullable BlockPos boxMin, @Nullable BlockPos boxMax,
                           @Nullable PastePlan paste, @Nullable Shortfall shortfall, @Nullable BlockState state,
-                          boolean design) {
+                          boolean design, @Nullable BlueprintBuilder.Plan build) {
 
     /** A paste needs {@code missing} more of {@code item} than you carry. */
     public record Shortfall(Item item, int missing) {}
@@ -75,6 +77,23 @@ public record ToolPreview(GlyphToolItem tool, ItemStack held, ShapeMode shape, @
 
         ShapeMode shape = GlyphToolItem.shape(held);
         if (ClientBlueprint.designActive()) return designPreview(mc, player, held, tool, shape);
+        if (!player.isShiftKeyDown() && !ClientBlueprint.ghosts().isEmpty()) {
+            DesignRaycast.Hit aim = DesignRaycast.pick(player, mc.getTimer().getGameTimeDeltaPartialTick(true),
+                    player.blockInteractionRange());
+            if (aim != null && aim.ghost()) {
+                BlockPos at = aim.hit().getBlockPos();
+                BlockState ghost = ClientBlueprint.get(at);
+                if (ghost != null && BlueprintBuilder.unbuilt(mc.level, at, ghost)) {
+                    BlueprintBuilder.Plan build = (BlueprintBuilder.Plan) cachedDesign(
+                            new DesignKey(mc.level, at, null, shape, null, null, null, -1, tool.tier().maxBlocks()),
+                            () -> BlueprintBuilder.plan(player, mc.level, ClientBlueprint::get, at, tool.tier().maxBlocks(),
+                                    BlueprintBuilder.freeFor(player, tool)));
+                    BlockItem item = ghost.getBlock().asItem() instanceof BlockItem bi ? bi : null;
+                    return new ToolPreview(tool, held, shape, null, at, null, item, Integer.MAX_VALUE, true, at, at,
+                            null, null, ghost, false, build);
+                }
+            }
+        }
         boolean pasting = shape == ShapeMode.PASTE || shape == ShapeMode.ARRAY;
         BlockPos anchor = shape.usesAnchor() ? held.get(ModDataComponents.ANCHOR.get()) : null;
         BlockHitResult hit = null;
@@ -143,7 +162,7 @@ public record ToolPreview(GlyphToolItem tool, ItemStack held, ShapeMode shape, @
             affordable = PlayerInventorySource.countUsable(player, block);
         }
         return new ToolPreview(tool, held, shape, anchor, end, plan, block, affordable, target != null,
-                box == null ? null : box[0], box == null ? null : box[1], paste, shortfall, null, false);
+                box == null ? null : box[0], box == null ? null : box[1], paste, shortfall, null, false, null);
     }
 
     /** Design mode: aim includes ghosts, everything is free, and new ghosts only go where there's nothing yet. */
@@ -215,7 +234,7 @@ public record ToolPreview(GlyphToolItem tool, ItemStack held, ShapeMode shape, @
             box = Shapes.bounds(shape, anchor, to);
         }
         return new ToolPreview(tool, held, shape, anchor, end, plan, block, Integer.MAX_VALUE, aim != null,
-                box == null ? null : box[0], box == null ? null : box[1], paste, null, state, true);
+                box == null ? null : box[0], box == null ? null : box[1], paste, null, state, true, null);
     }
 
     private record DesignKey(Level level, BlockPos a, @Nullable BlockPos b, ShapeMode shape, @Nullable Direction facing,
