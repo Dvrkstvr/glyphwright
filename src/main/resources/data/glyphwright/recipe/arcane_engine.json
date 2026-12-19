@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "IRI",
+    "GAG",
+    "IRI"
+  ],
+  "key": {
+    "I": { "item": "minecraft:iron_ingot" },
+    "R": { "item": "minecraft:redstone_block" },
+    "G": { "item": "minecraft:gold_ingot" },
+    "A": { "item": "glyphwright:awakened_tablet" }
+  },
+  "result": { "id": "glyphwright:arcane_engine", "count": 1 }
+}

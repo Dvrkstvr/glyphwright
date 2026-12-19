@@ -1,0 +1,29 @@
+{
+  "itemGroup.glyphwright": "Glyphwright",
+  "item.glyphwright.runic_tablet": "Runic Tablet",
+  "item.glyphwright.awakened_tablet": "Awakened Tablet",
+  "item.glyphwright.arcane_engine": "Arcane Engine",
+  "item.glyphwright.creative_codex": "Creative Codex",
+  "enchantment.glyphwright.awakening": "Awakening",
+
+  "tooltip.glyphwright.runic": "Carved runes that move stone. Costs hunger.",
+  "tooltip.glyphwright.awakened": "The runes are awake and hungry for experience.",
+  "tooltip.glyphwright.arcane": "Rune-logic etched into machinery. Runs on FE.",
+  "tooltip.glyphwright.creative": "Every glyph, no price.",
+  "tooltip.glyphwright.max_blocks": "Up to %s blocks per action",
+  "tooltip.glyphwright.energy": "Energy: %s FE",
+  "tooltip.glyphwright.anchor": "Start point: %s, %s, %s",
+
+  "message.glyphwright.anchor_set": "Start point set. Right-click again to build the line.",
+  "message.glyphwright.anchor_cleared": "Start point cleared.",
+  "message.glyphwright.no_block": "Hold a block in your off hand.",
+  "message.glyphwright.nothing_to_place": "Nothing to place there.",
+  "message.glyphwright.missing_blocks": "Missing %s × %s",
+  "message.glyphwright.too_hungry": "You are too hungry to carve runes.",
+  "message.glyphwright.not_enough_xp": "Needs %s experience points.",
+  "message.glyphwright.not_enough_energy": "Needs %s FE.",
+  "message.glyphwright.ran_out": "Ran out of blocks or strength partway through.",
+  "message.glyphwright.undo": "Undone.",
+  "message.glyphwright.nothing_to_undo": "Nothing to undo.",
+  "message.glyphwright.awakened": "The tablet awakens!"
+}
