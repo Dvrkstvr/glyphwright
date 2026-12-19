@@ -3,6 +3,7 @@ package io.github.dvrkstvr.glyphwright.engine.source;
 
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
@@ -22,6 +23,11 @@ public final class PlayerInventorySource implements BlockSource {
 
     @Override
     public int count(ServerPlayer player, Item item) {
+        return countUsable(player, item);
+    }
+
+    /** Side-neutral count, so the client preview can show exactly what the server will accept. */
+    public static int countUsable(Player player, Item item) {
         Inventory inv = player.getInventory();
         int total = 0;
         for (int i = 0; i < inv.getContainerSize(); i++) {

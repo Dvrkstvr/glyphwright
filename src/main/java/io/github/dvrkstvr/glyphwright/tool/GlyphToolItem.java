@@ -75,7 +75,7 @@ public class GlyphToolItem extends Item {
             return InteractionResult.FAIL;
         }
         BlockState state = block.getBlock().defaultBlockState();
-        List<Placement> plan = Shapes.line(anchor, target, tier.maxBlocks()).stream()
+        List<Placement> plan = planPositions(ctx.getLevel(), anchor, target).stream()
                 .map(pos -> new Placement(pos, state, block))
                 .toList();
 
@@ -109,8 +109,19 @@ public class GlyphToolItem extends Item {
         return InteractionResult.CONSUME;
     }
 
+    /**
+     * Every spot this tool would fill between the start point and {@code end}. Shared by the server
+     * (to build) and the client preview, so the ghost shows exactly what gets placed and priced.
+     * Spots that already hold a solid block are left out, because the engine would skip them anyway.
+     */
+    public List<BlockPos> planPositions(Level level, BlockPos anchor, BlockPos end) {
+        return Shapes.line(anchor, end, tier.maxBlocks()).stream()
+                .filter(pos -> level.getBlockState(pos).canBeReplaced())
+                .toList();
+    }
+
     /** Off-hand block wins; otherwise copy the clicked block. */
-    private static @Nullable BlockItem paletteBlock(Player player, BlockState clicked) {
+    public static @Nullable BlockItem paletteBlock(Player player, BlockState clicked) {
         if (player.getOffhandItem().getItem() instanceof BlockItem offhand) return offhand;
         return clicked.getBlock().asItem() instanceof BlockItem copied ? copied : null;
     }
