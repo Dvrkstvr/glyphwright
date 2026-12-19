@@ -4,6 +4,8 @@ package io.github.dvrkstvr.glyphwright.client;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import io.github.dvrkstvr.glyphwright.Glyphwright;
+import io.github.dvrkstvr.glyphwright.engine.ShapeMode;
+import io.github.dvrkstvr.glyphwright.engine.Shapes;
 import io.github.dvrkstvr.glyphwright.engine.source.PlayerInventorySource;
 import io.github.dvrkstvr.glyphwright.registry.ModDataComponents;
 import io.github.dvrkstvr.glyphwright.tool.GlyphToolItem;
@@ -42,6 +44,7 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 public final class GhostPreviewRenderer {
     /** Past this many ghosts only outlines are drawn, to keep the frame rate sane. */
     private static final int MAX_MODEL_GHOSTS = 4096;
+    private static final int MAX_OUTLINED_GHOSTS = 256;
     private static final float GHOST_ALPHA = 0.5f;
     /** Shrink each ghost a hair so its faces don't z-fight with neighbouring real blocks. */
     private static final float GHOST_SCALE = 0.998f;
@@ -61,14 +64,14 @@ public final class GhostPreviewRenderer {
         if (anchor == null) return;
 
         BlockState clicked = null;
-        List<BlockPos> ghosts;
+        BlockPos end = anchor;
         if (mc.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK) {
             clicked = mc.level.getBlockState(hit.getBlockPos());
-            BlockPos end = GlyphToolItem.targetFor(mc.level, hit.getBlockPos(), hit.getDirection());
-            ghosts = tool.planPositions(mc.level, anchor, end);
-        } else {
-            ghosts = List.of(anchor);
+            end = GlyphToolItem.targetFor(mc.level, hit.getBlockPos(), hit.getDirection());
         }
+        Shapes.Plan plan = cachedPlan(mc, tool, held, anchor, end);
+        BlockPos corner = Shapes.effectiveEnd(GlyphToolItem.shape(held), anchor, end);
+        List<BlockPos> ghosts = plan.positions();
 
         // Same palette rule as the server: off-hand block, else the block you are looking at.
         BlockItem block = clicked != null
@@ -86,6 +89,10 @@ public final class GhostPreviewRenderer {
         }
 
         PoseStack pose = event.getPoseStack();
+        if (plan.tooBig()) {
+            renderTooBig(mc, pose, event.getCamera().getPosition(), anchor, corner);
+            return;
+        }
         Vec3 cam = event.getCamera().getPosition();
         MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
 
@@ -99,7 +106,12 @@ public final class GhostPreviewRenderer {
         }
 
         VertexConsumer lines = buffers.getBuffer(RenderType.lines());
-        for (BlockPos pos : ghosts) {
+        float br = missing ? 1f : 0.35f, bg = missing ? 0.25f : 0.85f, bb = missing ? 0.25f : 1f;
+        if (GlyphToolItem.shape(held) != ShapeMode.LINE) {
+            LevelRenderer.renderLineBox(pose, lines, bounds(anchor, corner).inflate(0.004), br, bg, bb, 0.9f);
+        }
+        // Per-block outlines help on small builds but turn into noise (and cost frames) on big ones.
+        if (ghosts.size() <= MAX_OUTLINED_GHOSTS) for (BlockPos pos : ghosts) {
             boolean isAnchor = pos.equals(anchor);
             float r = missing ? 1f : isAnchor ? 1f : 0.35f;
             float g = missing ? 0.25f : 0.85f;
@@ -112,6 +124,42 @@ public final class GhostPreviewRenderer {
 
         pose.popPose();
         buffers.endBatch(RenderType.lines());
+    }
+
+    /** The shape is over the tool's limit: just outline its bounds in red. */
+    private static void renderTooBig(Minecraft mc, PoseStack pose, Vec3 cam, BlockPos anchor, BlockPos end) {
+        MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
+        pose.pushPose();
+        pose.translate(-cam.x, -cam.y, -cam.z);
+        LevelRenderer.renderLineBox(pose, buffers.getBuffer(RenderType.lines()), bounds(anchor, end).inflate(0.004),
+                1f, 0.2f, 0.2f, 1f);
+        pose.popPose();
+        buffers.endBatch(RenderType.lines());
+    }
+
+    /** The block-aligned box spanning both corners. */
+    private static AABB bounds(BlockPos a, BlockPos b) {
+        return new AABB(Math.min(a.getX(), b.getX()), Math.min(a.getY(), b.getY()), Math.min(a.getZ(), b.getZ()),
+                Math.max(a.getX(), b.getX()) + 1, Math.max(a.getY(), b.getY()) + 1, Math.max(a.getZ(), b.getZ()) + 1);
+    }
+
+    private record PlanKey(BlockPos anchor, BlockPos end, ShapeMode shape, int max, long tick) {}
+
+    private static PlanKey lastKey;
+    private static Shapes.Plan lastPlan;
+
+    /**
+     * Planning a big box reads many block states, so reuse the plan while nothing that shapes it
+     * changed, and refresh it a few times a second to pick up blocks placed or broken nearby.
+     */
+    private static Shapes.Plan cachedPlan(Minecraft mc, GlyphToolItem tool, ItemStack held, BlockPos anchor, BlockPos end) {
+        PlanKey key = new PlanKey(anchor, end, GlyphToolItem.shape(held), tool.tier().maxBlocks(),
+                mc.level.getGameTime() / 5);
+        if (!key.equals(lastKey)) {
+            lastPlan = tool.plan(mc.level, held, anchor, end);
+            lastKey = key;
+        }
+        return lastPlan;
     }
 
     private static void renderGhostModels(Minecraft mc, PoseStack pose, MultiBufferSource.BufferSource buffers,
