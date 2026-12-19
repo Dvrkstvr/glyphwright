@@ -46,5 +46,6 @@ GPL-3.0-or-later. See [LICENSE](LICENSE).
 
 ## Releases
 
-Push a version tag (for example `git tag v0.1.0 && git push origin v0.1.0`). GitHub Actions builds the
-jar with that version and attaches it to a GitHub Release, ready to drop into a server's `mods` folder.
+Bump `mod_version` in `gradle.properties` and merge to `main`. GitHub Actions builds the jar, tags
+`v<version>` and attaches the jar to a GitHub Release, ready to drop into a server's `mods` folder.
+Pushing a `v*` tag by hand works too.
