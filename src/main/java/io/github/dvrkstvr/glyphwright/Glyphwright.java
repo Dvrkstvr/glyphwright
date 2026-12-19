@@ -3,6 +3,7 @@ package io.github.dvrkstvr.glyphwright;
 
 import com.mojang.logging.LogUtils;
 import io.github.dvrkstvr.glyphwright.engine.BuildEngine;
+import io.github.dvrkstvr.glyphwright.network.ModNetwork;
 import io.github.dvrkstvr.glyphwright.registry.ModCapabilities;
 import io.github.dvrkstvr.glyphwright.registry.ModCreativeTabs;
 import io.github.dvrkstvr.glyphwright.registry.ModDataComponents;
@@ -29,6 +30,7 @@ public final class Glyphwright {
         ModItems.ITEMS.register(modBus);
         ModCreativeTabs.TABS.register(modBus);
         modBus.addListener(ModCapabilities::register);
+        modBus.addListener(ModNetwork::register);
 
         container.registerConfig(ModConfig.Type.SERVER, GlyphwrightConfig.SPEC);
 

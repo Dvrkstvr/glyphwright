@@ -3,6 +3,7 @@ package io.github.dvrkstvr.glyphwright.registry;
 
 import com.mojang.serialization.Codec;
 import io.github.dvrkstvr.glyphwright.Glyphwright;
+import io.github.dvrkstvr.glyphwright.engine.ShapeMode;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
@@ -20,6 +21,13 @@ public final class ModDataComponents {
             REGISTER.register("anchor", () -> DataComponentType.<BlockPos>builder()
                     .persistent(BlockPos.CODEC)
                     .networkSynchronized(BlockPos.STREAM_CODEC)
+                    .build());
+
+    /** Which shape the tool draws (line, wall, floor, box, fill). Absent means line. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<ShapeMode>> SHAPE =
+            REGISTER.register("shape", () -> DataComponentType.<ShapeMode>builder()
+                    .persistent(ShapeMode.CODEC)
+                    .networkSynchronized(ShapeMode.STREAM_CODEC)
                     .build());
 
     /** Stored Forge Energy for powered tiers. */

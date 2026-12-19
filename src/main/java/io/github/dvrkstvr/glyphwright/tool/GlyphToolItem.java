@@ -3,6 +3,7 @@ package io.github.dvrkstvr.glyphwright.tool;
 
 import io.github.dvrkstvr.glyphwright.engine.BuildEngine;
 import io.github.dvrkstvr.glyphwright.engine.Placement;
+import io.github.dvrkstvr.glyphwright.engine.ShapeMode;
 import io.github.dvrkstvr.glyphwright.engine.Shapes;
 import io.github.dvrkstvr.glyphwright.engine.cost.CostPolicy;
 import io.github.dvrkstvr.glyphwright.engine.cost.EnergyCost;
@@ -74,8 +75,18 @@ public class GlyphToolItem extends Item {
             sp.displayClientMessage(Component.translatable("message.glyphwright.no_block"), true);
             return InteractionResult.FAIL;
         }
+        Shapes.Plan shape = plan(ctx.getLevel(), tool, anchor, target);
+        if (shape.refused()) {
+            Component why = switch (shape.problem()) {
+                case TOO_MANY_BLOCKS -> Component.translatable("message.glyphwright.too_big", tier.maxBlocks());
+                case TOO_LARGE_AREA -> Component.translatable("message.glyphwright.too_far");
+                default -> Component.translatable("message.glyphwright.not_loaded");
+            };
+            sp.displayClientMessage(why.copy().withStyle(ChatFormatting.RED), true);
+            return InteractionResult.FAIL;
+        }
         BlockState state = block.getBlock().defaultBlockState();
-        List<Placement> plan = planPositions(ctx.getLevel(), anchor, target).stream()
+        List<Placement> plan = shape.positions().stream()
                 .map(pos -> new Placement(pos, state, block))
                 .toList();
 
@@ -109,15 +120,24 @@ public class GlyphToolItem extends Item {
         return InteractionResult.CONSUME;
     }
 
+    /** The shape this tool stack currently draws. */
+    public static ShapeMode shape(ItemStack tool) {
+        return tool.getOrDefault(ModDataComponents.SHAPE.get(), ShapeMode.LINE);
+    }
+
     /**
-     * Every spot this tool would fill between the start point and {@code end}. Shared by the server
-     * (to build) and the client preview, so the ghost shows exactly what gets placed and priced.
-     * Spots that already hold a solid block are left out, because the engine would skip them anyway.
+     * Every spot this tool would fill between the start point and {@code end}, using its current shape.
+     * Shared by the server (to build) and the client preview, so the ghost shows exactly what gets
+     * placed and priced. Spots that already hold a solid block are left out, because the engine
+     * would skip them anyway.
      */
-    public List<BlockPos> planPositions(Level level, BlockPos anchor, BlockPos end) {
-        return Shapes.line(anchor, end, tier.maxBlocks()).stream()
-                .filter(pos -> level.getBlockState(pos).canBeReplaced())
-                .toList();
+    public Shapes.Plan plan(Level level, ItemStack tool, BlockPos anchor, BlockPos end) {
+        ShapeMode mode = shape(tool);
+        // Never load or generate chunks just to plan a shape.
+        BlockPos[] box = Shapes.bounds(mode, anchor, end);
+        if (!level.hasChunksAt(box[0], box[1])) return Shapes.Plan.refused(Shapes.Problem.NOT_LOADED);
+        return Shapes.plan(mode, anchor, end, tier.maxBlocks(),
+                pos -> !level.isOutsideBuildHeight(pos) && level.getBlockState(pos).canBeReplaced());
     }
 
     /** Off-hand block wins; otherwise copy the clicked block. */
@@ -139,6 +159,8 @@ public class GlyphToolItem extends Item {
     public void appendHoverText(ItemStack stack, TooltipContext ctx, List<Component> tooltip, TooltipFlag flag) {
         String key = "tooltip.glyphwright." + tier.name().toLowerCase(java.util.Locale.ROOT);
         tooltip.add(Component.translatable(key).withStyle(ChatFormatting.GRAY));
+        tooltip.add(Component.translatable("tooltip.glyphwright.shape", shape(stack).displayName())
+                .withStyle(ChatFormatting.GOLD));
         tooltip.add(Component.translatable("tooltip.glyphwright.max_blocks", tier.maxBlocks())
                 .withStyle(ChatFormatting.DARK_GRAY));
         if (tier == ToolTier.ARCANE) {

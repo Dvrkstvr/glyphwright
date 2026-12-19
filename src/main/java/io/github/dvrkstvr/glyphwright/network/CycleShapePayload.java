@@ -1,0 +1,37 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package io.github.dvrkstvr.glyphwright.network;
+
+import io.github.dvrkstvr.glyphwright.Glyphwright;
+import io.github.dvrkstvr.glyphwright.engine.ShapeMode;
+import io.github.dvrkstvr.glyphwright.registry.ModDataComponents;
+import io.github.dvrkstvr.glyphwright.tool.GlyphToolItem;
+import io.netty.buffer.ByteBuf;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.network.handling.IPayloadContext;
+
+/** Client → server: sneak + scroll on a tool switches its shape. {@code step} is +1 or -1. */
+public record CycleShapePayload(int step) implements CustomPacketPayload {
+    public static final Type<CycleShapePayload> TYPE = new Type<>(Glyphwright.id("cycle_shape"));
+    public static final StreamCodec<ByteBuf, CycleShapePayload> STREAM_CODEC =
+            ByteBufCodecs.VAR_INT.map(CycleShapePayload::new, CycleShapePayload::step);
+
+    @Override
+    public Type<? extends CustomPacketPayload> type() {
+        return TYPE;
+    }
+
+    /** Runs on the server thread. Only ever touches the sender's own main-hand tool. */
+    public static void handle(CycleShapePayload payload, IPayloadContext ctx) {
+        if (!(ctx.player() instanceof ServerPlayer player)) return;
+        ItemStack held = player.getMainHandItem();
+        if (!(held.getItem() instanceof GlyphToolItem)) return;
+        ShapeMode next = GlyphToolItem.shape(held).cycle(Integer.signum(payload.step()));
+        held.set(ModDataComponents.SHAPE.get(), next);
+        player.displayClientMessage(Component.translatable("message.glyphwright.shape", next.displayName()), true);
+    }
+}
