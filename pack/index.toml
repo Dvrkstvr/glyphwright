@@ -1,0 +1,6 @@
+hash-format = "sha256"
+
+[[files]]
+file = "mods/glyphwright.pw.toml"
+hash = "d0948272fb6840643f5d67cd3c0118f37136489315d4cc0690dc730ae8dc1b80"
+metafile = true

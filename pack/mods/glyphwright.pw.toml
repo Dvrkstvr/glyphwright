@@ -1,0 +1,8 @@
+name = "Glyphwright"
+filename = "glyphwright-0.1.1.jar"
+side = "both"
+
+[download]
+url = "https://github.com/Dvrkstvr/glyphwright/releases/download/v0.1.1/glyphwright-0.1.1.jar"
+hash-format = "sha256"
+hash = "3492d4c497f8081552ac87dd8ff91b29a28b1f566127f322ccf0c7e0f5a42347"
