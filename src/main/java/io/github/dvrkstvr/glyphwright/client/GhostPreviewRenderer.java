@@ -35,7 +35,8 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 
 /**
  * Draws the planned build as translucent "ghost" blocks of the block you will place, using the
- * same plan the server builds from. Ghosts you can't afford from your inventory are tinted red.
+ * same plan the server builds from. If your inventory lacks the blocks for the whole build, the ghosts turn red.
+ * (Hunger, XP and FE costs are not previewed yet.)
  */
 @EventBusSubscriber(modid = Glyphwright.MOD_ID, value = Dist.CLIENT)
 public final class GhostPreviewRenderer {
@@ -91,19 +92,19 @@ public final class GhostPreviewRenderer {
         pose.pushPose();
         pose.translate(-cam.x, -cam.y, -cam.z);
 
+        // The server refuses the whole build if any block is missing, so it's all red or all white.
+        boolean missing = affordable < ghosts.size();
         if (state != null && state.getRenderShape() == RenderShape.MODEL) {
-            renderGhostModels(mc, pose, buffers, state, ghosts, affordable);
+            renderGhostModels(mc, pose, buffers, state, ghosts, missing);
         }
 
         VertexConsumer lines = buffers.getBuffer(RenderType.lines());
-        for (int i = 0; i < ghosts.size(); i++) {
-            BlockPos pos = ghosts.get(i);
-            boolean missing = i >= affordable;
+        for (BlockPos pos : ghosts) {
             boolean isAnchor = pos.equals(anchor);
             float r = missing ? 1f : isAnchor ? 1f : 0.35f;
             float g = missing ? 0.25f : 0.85f;
             float b = missing ? 0.25f : 1f;
-            LevelRenderer.renderLineBox(pose, lines, new AABB(pos).deflate(0.002), r, g, b, isAnchor ? 0.9f : 0.5f);
+            LevelRenderer.renderLineBox(pose, lines, new AABB(pos).inflate(0.002), r, g, b, isAnchor ? 0.9f : 0.5f);
         }
         if (ghosts.isEmpty()) {
             LevelRenderer.renderLineBox(pose, lines, new AABB(anchor).deflate(0.002), 1f, 0.8f, 1f, 0.9f);
@@ -114,13 +115,14 @@ public final class GhostPreviewRenderer {
     }
 
     private static void renderGhostModels(Minecraft mc, PoseStack pose, MultiBufferSource.BufferSource buffers,
-                                          BlockState state, List<BlockPos> ghosts, int affordable) {
+                                          BlockState state, List<BlockPos> ghosts, boolean missing) {
         BlockRenderDispatcher dispatcher = mc.getBlockRenderer();
         BakedModel model = dispatcher.getBlockModel(state);
         RenderType type = Sheets.translucentCullBlockSheet();
         VertexConsumer base = buffers.getBuffer(type);
-        TintedVertexConsumer okConsumer = new TintedVertexConsumer(base, 1f, 1f, 1f, GHOST_ALPHA);
-        TintedVertexConsumer missingConsumer = new TintedVertexConsumer(base, 1f, 0.3f, 0.3f, GHOST_ALPHA);
+        TintedVertexConsumer consumer = missing
+                ? new TintedVertexConsumer(base, 1f, 0.3f, 0.3f, GHOST_ALPHA)
+                : new TintedVertexConsumer(base, 1f, 1f, 1f, GHOST_ALPHA);
 
         int count = Math.min(ghosts.size(), MAX_MODEL_GHOSTS);
         for (int i = 0; i < count; i++) {
@@ -135,7 +137,7 @@ public final class GhostPreviewRenderer {
             pose.translate(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
             pose.scale(GHOST_SCALE, GHOST_SCALE, GHOST_SCALE);
             pose.translate(-0.5, -0.5, -0.5);
-            dispatcher.getModelRenderer().renderModel(pose.last(), i < affordable ? okConsumer : missingConsumer,
+            dispatcher.getModelRenderer().renderModel(pose.last(), consumer,
                     state, model, r, g, b, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
             pose.popPose();
         }

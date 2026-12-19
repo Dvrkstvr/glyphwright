@@ -26,7 +26,7 @@ public final class PlayerInventorySource implements BlockSource {
         return countUsable(player, item);
     }
 
-    /** Side-neutral count, so the client preview can show exactly what the server will accept. */
+    /** Side-neutral count, so the client preview counts blocks the same way the server does. */
     public static int countUsable(Player player, Item item) {
         Inventory inv = player.getInventory();
         int total = 0;
