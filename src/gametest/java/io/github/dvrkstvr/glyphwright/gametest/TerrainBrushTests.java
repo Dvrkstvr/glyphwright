@@ -16,7 +16,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
-/** Terrain brushes against real blocks in the test world. */
+/** Terrain brushes against real blocks in the test world. Each test has its own batch so their 13x13 grounds never overlap. */
 @GameTestHolder(Glyphwright.MOD_ID)
 @PrefixGameTestTemplate(false)
 public final class TerrainBrushTests {
@@ -40,7 +40,7 @@ public final class TerrainBrushTests {
         return c;
     }
 
-    @GameTest(template = "empty")
+    @GameTest(template = "empty", batch = "terrain_flatten")
     public static void flattenCutsBumpsAndFillsPits(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         BlockPos c = ground(h);
@@ -58,7 +58,7 @@ public final class TerrainBrushTests {
         h.succeed();
     }
 
-    @GameTest(template = "empty")
+    @GameTest(template = "empty", batch = "terrain_paint")
     public static void paintOnlyTouchesExposedBreakableBlocks(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         BlockPos c = ground(h);
@@ -72,7 +72,7 @@ public final class TerrainBrushTests {
         h.succeed();
     }
 
-    @GameTest(template = "empty")
+    @GameTest(template = "empty", batch = "terrain_smooth")
     public static void smoothLowersASpike(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         BlockPos c = ground(h);
@@ -83,7 +83,7 @@ public final class TerrainBrushTests {
         h.succeed();
     }
 
-    @GameTest(template = "empty")
+    @GameTest(template = "empty", batch = "terrain_limit")
     public static void terrainLimitRefuses(GameTestHelper h) {
         BlockPos c = ground(h);
         Shapes.Plan plan = TerrainBrushes.plan(ShapeMode.PAINT, h.getLevel(), c, 3, 5, Blocks.DIRT.defaultBlockState(), STONE_TIER);
