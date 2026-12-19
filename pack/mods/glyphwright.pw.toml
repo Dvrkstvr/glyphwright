@@ -1,8 +1,8 @@
 name = "Glyphwright"
-filename = "glyphwright-0.5.0.jar"
+filename = "glyphwright-0.6.0.jar"
 side = "both"
 
 [download]
-url = "https://github.com/Dvrkstvr/glyphwright/releases/download/v0.5.0/glyphwright-0.5.0.jar"
+url = "https://github.com/Dvrkstvr/glyphwright/releases/download/v0.6.0/glyphwright-0.6.0.jar"
 hash-format = "sha256"
-hash = "020bb6b6d887e48620de3e3e7c347e2e0c5c1cd7b9693d0d024a2426178045ed"
+hash = "0ecbdf5dd306f5c289122e1b6b656231970a4aff4facd80762a7b2b99be05fd1"
