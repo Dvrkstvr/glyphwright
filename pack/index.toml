@@ -2,5 +2,5 @@ hash-format = "sha256"
 
 [[files]]
 file = "mods/glyphwright.pw.toml"
-hash = "76d2c95d7451d6c17f79ad4bb4f2409750c5a54de26fd68b25255726bbef4fed"
+hash = "7a66bf1bb37e3e43cba7193ee39942d1c578f02224dcc665424f6645ad069de0"
 metafile = true
