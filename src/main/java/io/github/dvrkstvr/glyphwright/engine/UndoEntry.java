@@ -7,13 +7,9 @@ import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * What one change did, so undo can restore it.
- * @param item        handed back on undo (the block we placed), or null if we placed nothing
- * @param restoreItem paid on undo to put the old block back (it was broken and dropped), or null if free
+ * What one change did, so undo can revert it.
+ * @param restoreTo what undo puts back: the old block, or air when the old block was broken and its
+ *                  drops were handed out (bringing it back too would duplicate items)
+ * @param item      handed back on undo (the block we placed), or null if we placed nothing
  */
-public record UndoEntry(BlockPos pos, BlockState before, BlockState after, @Nullable Item item,
-                        @Nullable Item restoreItem) {
-    public UndoEntry(BlockPos pos, BlockState before, BlockState after, Item item) {
-        this(pos, before, after, item, null);
-    }
-}
+public record UndoEntry(BlockPos pos, BlockState restoreTo, BlockState after, @Nullable Item item) {}

@@ -40,7 +40,8 @@ public final class TerrainBrushes {
         int r = Math.max(0, Math.min(radius, Shapes.MAX_BRUSH_RADIUS));
         return switch (mode) {
             case FLATTEN -> new BlockPos[] {hit.offset(-r, -r, -r), hit.offset(r, 2 * r, r)};
-            case SMOOTH -> new BlockPos[] {hit.offset(-r, -2 * r, -r), hit.offset(r, 2 * r, r)};
+            // Smooth also reads one column of margin around the circle.
+            case SMOOTH -> new BlockPos[] {hit.offset(-r - 1, -2 * r, -r - 1), hit.offset(r + 1, 2 * r, r + 1)};
             default -> new BlockPos[] {hit.offset(-r, -r, -r), hit.offset(r, r, r)};
         };
     }
@@ -55,7 +56,8 @@ public final class TerrainBrushes {
                     if (dx * dx + dy * dy + dz * dz > limit) continue;
                     BlockPos p = hit.offset(dx, dy, dz);
                     BlockState state = e.level.getBlockState(p);
-                    if (state == fill || !rules.canBreak(e.level, p, state) || !exposed(e.level, p)) continue;
+                    if (state == fill || !ground(e.level, p, state) || !rules.canBreak(e.level, p, state)
+                            || !exposed(e.level, p)) continue;
                     e.replace(p);
                 }
             }
@@ -75,15 +77,21 @@ public final class TerrainBrushes {
             }
         }
         if (fill == null) return;
-        for (int dy = -r; dy <= 0; dy++) {
-            for (int dz = -r; dz <= r; dz++) {
-                for (int dx = -r; dx <= r; dx++) {
-                    if (dx * dx + dz * dz > limit) continue;
+        // Fill each column from the plane down to the first solid block (at most r deep), so dips are
+        // filled but caves underneath are left alone. Collected per column, then placed bottom-up.
+        List<BlockPos> fills = new ArrayList<>();
+        for (int dz = -r; dz <= r; dz++) {
+            for (int dx = -r; dx <= r; dx++) {
+                if (dx * dx + dz * dz > limit) continue;
+                for (int dy = 0; dy >= -r; dy--) {
                     BlockPos p = hit.offset(dx, dy, dz);
-                    if (empty(e.level, p)) e.place(p);
+                    if (!empty(e.level, p)) break;
+                    fills.add(p);
                 }
             }
         }
+        fills.sort((a, b) -> Integer.compare(a.getY(), b.getY()));
+        for (BlockPos p : fills) e.place(p);
     }
 
     /**
@@ -129,7 +137,8 @@ public final class TerrainBrushes {
     /** Highest solid block in the column between minY and maxY, or MIN_VALUE if there is none. */
     private static int surface(BlockGetter level, int x, int z, int minY, int maxY) {
         for (int y = maxY; y >= minY; y--) {
-            if (!level.getBlockState(new BlockPos(x, y, z)).canBeReplaced()) return y;
+            BlockPos p = new BlockPos(x, y, z);
+            if (ground(level, p, level.getBlockState(p))) return y;
         }
         return Integer.MIN_VALUE;
     }
@@ -157,6 +166,11 @@ public final class TerrainBrushes {
             }
         }
         return out;
+    }
+
+    /** Full, solid blocks count as ground; torches, flowers, rails, carpets and crops don't. */
+    private static boolean ground(BlockGetter level, BlockPos p, BlockState state) {
+        return state.isCollisionShapeFullBlock(level, p);
     }
 
     private static boolean empty(BlockGetter level, BlockPos p) {

@@ -5,6 +5,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.item.Tier;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 
 /**
  * How a tool may break blocks: which blocks it can harvest and where the drops go.
@@ -31,6 +32,10 @@ public record EditRules(Tier harvest, Drops drops) {
         if (state.getDestroySpeed(level, pos) < 0) return false;
         if (state.hasBlockEntity()) return false;
         if (!state.getFluidState().isEmpty()) return false;
+        // Two-part blocks (doors, beds, tall flowers) lose their drops when broken half by half.
+        if (state.hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF) || state.hasProperty(BlockStateProperties.BED_PART)) {
+            return false;
+        }
         return !state.requiresCorrectToolForDrops() || !state.is(harvest.getIncorrectBlocksForDrops());
     }
 }

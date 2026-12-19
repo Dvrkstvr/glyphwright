@@ -2,7 +2,6 @@
 package io.github.dvrkstvr.glyphwright.engine;
 
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.level.block.Blocks;
 
 import io.github.dvrkstvr.glyphwright.engine.source.BlockSource;
 import java.util.List;
@@ -17,7 +16,7 @@ final class UndoJob implements Job {
 
     private final Record record;
     private int index;
-    private int unpaid;
+    private int unrestorable;
 
     UndoJob(Record record) {
         this.record = record;
@@ -32,13 +31,11 @@ final class UndoJob implements Job {
             if (!level.isLoaded(e.pos())) continue;
             // Only revert blocks nobody has changed since; never undo someone else's work.
             if (level.getBlockState(e.pos()) != e.after()) continue;
-            // A broken block only comes back if you can pay for it again (its drops already went to you).
-            boolean canRestore = e.restoreItem() == null || record.source().extract(player, e.restoreItem(), 1) == 1;
-            if (!canRestore) {
-                unpaid++;
-                if (e.item() == null) continue; // a plain removal: nothing of ours to take back
+            if (e.restoreTo() == e.after()) {
+                unrestorable++; // a broken block whose drops you kept: nothing to undo
+                continue;
             }
-            level.setBlock(e.pos(), canRestore ? e.before() : Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
+            level.setBlock(e.pos(), e.restoreTo(), Block.UPDATE_ALL);
             if (e.item() != null) record.source().giveBack(player, new ItemStack(e.item()));
             changed++;
         }
@@ -47,8 +44,8 @@ final class UndoJob implements Job {
 
     @Override
     public void finish(ServerPlayer player) {
-        if (unpaid > 0) {
-            player.displayClientMessage(Component.translatable("message.glyphwright.undo_unpaid", unpaid), true);
+        if (unrestorable > 0) {
+            player.displayClientMessage(Component.translatable("message.glyphwright.undo_broken", unrestorable), true);
         }
     }
 }
