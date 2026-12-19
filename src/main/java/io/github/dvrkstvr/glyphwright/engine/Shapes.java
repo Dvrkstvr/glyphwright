@@ -92,7 +92,7 @@ public final class Shapes {
             case WALL -> Math.max(spanX, spanZ) * spanY;
             case FLOOR, FILL -> spanX * spanY * spanZ;
             case BOX -> Math.min(spanX * spanY * spanZ, 2 * (spanX * spanY + spanY * spanZ + spanX * spanZ));
-            case BALL, DOME, PAINT, FLATTEN, SMOOTH -> throw new IllegalArgumentException("Brushes are planned separately");
+            case BALL, DOME, PAINT, FLATTEN, SMOOTH, COPY, PASTE, ARRAY -> throw new IllegalArgumentException("Brushes are planned separately");
         };
         if (scan > scanLimit(max)) return Plan.refused(Problem.TOO_LARGE_AREA);
 
@@ -113,7 +113,7 @@ public final class Shapes {
                     }
                 }
             }
-            case BALL, DOME, PAINT, FLATTEN, SMOOTH -> throw new IllegalArgumentException("Brushes are planned separately");
+            case BALL, DOME, PAINT, FLATTEN, SMOOTH, COPY, PASTE, ARRAY -> throw new IllegalArgumentException("Brushes are planned separately");
             case FLOOR, FILL, BOX -> {
                 boolean hollow = mode == ShapeMode.BOX;
                 for (int y = minY; y <= maxY; y++) {

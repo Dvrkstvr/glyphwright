@@ -3,7 +3,8 @@ package io.github.dvrkstvr.glyphwright.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import io.github.dvrkstvr.glyphwright.Glyphwright;
-import io.github.dvrkstvr.glyphwright.network.SetRadiusPayload;
+import io.github.dvrkstvr.glyphwright.engine.ShapeMode;
+import io.github.dvrkstvr.glyphwright.network.ToolOptionPayload;
 import io.github.dvrkstvr.glyphwright.tool.GlyphToolItem;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -24,6 +25,8 @@ public final class ModKeys {
             KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_BRACKET, CATEGORY);
     public static final KeyMapping RADIUS_DOWN = new KeyMapping("key.glyphwright.radius_down",
             KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_LEFT_BRACKET, CATEGORY);
+    public static final KeyMapping MIRROR = new KeyMapping("key.glyphwright.mirror",
+            KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_BACKSLASH, CATEGORY);
 
     private ModKeys() {}
 
@@ -35,6 +38,7 @@ public final class ModKeys {
         public static void register(RegisterKeyMappingsEvent event) {
             event.register(RADIUS_UP);
             event.register(RADIUS_DOWN);
+            event.register(MIRROR);
         }
     }
 
@@ -45,13 +49,21 @@ public final class ModKeys {
         @SubscribeEvent
         public static void onClientTick(ClientTickEvent.Post event) {
             Minecraft mc = Minecraft.getInstance();
-            boolean holdingTool = mc.player != null && mc.player.getMainHandItem().getItem() instanceof GlyphToolItem
-                    && GlyphToolItem.shape(mc.player.getMainHandItem()).isBrush();
+            ShapeMode mode = mc.player != null && mc.player.getMainHandItem().getItem() instanceof GlyphToolItem
+                    ? GlyphToolItem.shape(mc.player.getMainHandItem()) : null;
+            boolean adjustable = mode != null && (mode.isBrush() || mode == ShapeMode.PASTE || mode == ShapeMode.ARRAY);
+            // Sneak + [ / ] changes the array count; plain [ / ] the radius or the turn.
+            int option = mode == ShapeMode.ARRAY && mc.player.isShiftKeyDown() ? ToolOptionPayload.ADJUST_ALT : ToolOptionPayload.ADJUST;
             while (RADIUS_UP.consumeClick()) {
-                if (holdingTool) PacketDistributor.sendToServer(new SetRadiusPayload(1));
+                if (adjustable) PacketDistributor.sendToServer(new ToolOptionPayload(option, 1));
             }
             while (RADIUS_DOWN.consumeClick()) {
-                if (holdingTool) PacketDistributor.sendToServer(new SetRadiusPayload(-1));
+                if (adjustable) PacketDistributor.sendToServer(new ToolOptionPayload(option, -1));
+            }
+            while (MIRROR.consumeClick()) {
+                if (mode == ShapeMode.PASTE || mode == ShapeMode.ARRAY) {
+                    PacketDistributor.sendToServer(new ToolOptionPayload(ToolOptionPayload.MIRROR, 1));
+                }
             }
         }
     }

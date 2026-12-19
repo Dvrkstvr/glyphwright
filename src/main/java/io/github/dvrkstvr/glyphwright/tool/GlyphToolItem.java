@@ -3,6 +3,8 @@ package io.github.dvrkstvr.glyphwright.tool;
 
 import io.github.dvrkstvr.glyphwright.GlyphwrightConfig;
 import io.github.dvrkstvr.glyphwright.engine.BuildEngine;
+import io.github.dvrkstvr.glyphwright.engine.Clipboard;
+import io.github.dvrkstvr.glyphwright.engine.PasteSettings;
 import io.github.dvrkstvr.glyphwright.engine.EditRules;
 import io.github.dvrkstvr.glyphwright.engine.TerrainBrushes;
 import io.github.dvrkstvr.glyphwright.engine.Placement;
@@ -18,6 +20,7 @@ import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
@@ -72,8 +75,12 @@ public class GlyphToolItem extends Item {
         if (!(player instanceof ServerPlayer sp)) return InteractionResult.SUCCESS;
 
         ItemStack tool = ctx.getItemInHand();
-        if (shape(tool).isBrush()) return brushUse(sp, tool);
+        ShapeMode mode = shape(tool);
+        if (mode.isBrush()) return brushUse(sp, tool);
         BlockPos target = targetFor(ctx.getLevel(), ctx.getClickedPos(), ctx.getClickedFace());
+        if (mode == ShapeMode.PASTE || mode == ShapeMode.ARRAY) return pasteUse(sp, tool, target);
+        // Copy corners are the blocks you click; build corners are the spots in front of them.
+        if (mode == ShapeMode.COPY) target = ctx.getClickedPos();
         BlockPos anchor = tool.get(ModDataComponents.ANCHOR.get());
         if (anchor == null) {
             tool.set(ModDataComponents.ANCHOR.get(), target);
@@ -81,6 +88,7 @@ public class GlyphToolItem extends Item {
             return InteractionResult.CONSUME;
         }
 
+        if (mode == ShapeMode.COPY) return copyUse(sp, tool, anchor, target);
         BlockItem block = paletteBlock(sp, ctx.getLevel().getBlockState(ctx.getClickedPos()));
         if (!submitPlan(sp, tool, plan(ctx.getLevel(), tool, anchor, target), block)) return InteractionResult.FAIL;
         tool.remove(ModDataComponents.ANCHOR.get());
@@ -115,6 +123,78 @@ public class GlyphToolItem extends Item {
         // Holding right-click re-fires every few ticks; without a pause, balls stack up towards you.
         sp.getCooldowns().addCooldown(this, BRUSH_COOLDOWN_TICKS);
         return InteractionResult.CONSUME;
+    }
+
+    /** Second copy click: read the box into the tool's clipboard. Copying is free. */
+    private InteractionResult copyUse(ServerPlayer sp, ItemStack tool, BlockPos a, BlockPos b) {
+        Level level = sp.level();
+        long volume = (long) (Math.abs(a.getX() - b.getX()) + 1) * (Math.abs(a.getY() - b.getY()) + 1)
+                * (Math.abs(a.getZ() - b.getZ()) + 1);
+        if (volume > Shapes.MAX_SCAN_VOLUME) {
+            sp.displayClientMessage(Component.translatable("message.glyphwright.too_far").withStyle(ChatFormatting.RED), true);
+            return InteractionResult.FAIL;
+        }
+        if (!level.hasChunksAt(a, b)) {
+            sp.displayClientMessage(Component.translatable("message.glyphwright.not_loaded").withStyle(ChatFormatting.RED), true);
+            return InteractionResult.FAIL;
+        }
+        int cap = GlyphwrightConfig.CLIPBOARD_MAX_BLOCKS.get();
+        Clipboard clip = Clipboard.capture(level, a, b, cap);
+        if (clip == null) {
+            sp.displayClientMessage(Component.translatable("message.glyphwright.copy_too_big", cap).withStyle(ChatFormatting.RED), true);
+            return InteractionResult.FAIL;
+        }
+        tool.set(ModDataComponents.CLIPBOARD.get(), clip);
+        tool.remove(ModDataComponents.ANCHOR.get());
+        sp.displayClientMessage(Component.translatable("message.glyphwright.copied", clip.size()), true);
+        return InteractionResult.CONSUME;
+    }
+
+    /** Paste or array click: place the clipboard with its origin at {@code at}. */
+    private InteractionResult pasteUse(ServerPlayer sp, ItemStack tool, BlockPos at) {
+        Clipboard.PastePlan plan = pastePlan(sp.level(), tool, at, sp.getDirection());
+        if (plan == null) {
+            sp.displayClientMessage(Component.translatable("message.glyphwright.clipboard_empty"), true);
+            return InteractionResult.FAIL;
+        }
+        if (plan.refused()) {
+            sp.displayClientMessage(Component.translatable("message.glyphwright.too_big", tier.maxBlocks())
+                    .withStyle(ChatFormatting.RED), true);
+            return InteractionResult.FAIL;
+        }
+        Component refusal = BuildEngine.submit(sp, tool, plan.placements(), sourceFor(sp), costFor(sp), rulesFor(sp));
+        if (refusal != null) {
+            sp.displayClientMessage(refusal.copy().withStyle(ChatFormatting.RED), true);
+            return InteractionResult.FAIL;
+        }
+        return InteractionResult.CONSUME;
+    }
+
+    /** The paste settings on this tool. */
+    public static PasteSettings pasteSettings(ItemStack tool) {
+        return tool.getOrDefault(ModDataComponents.PASTE.get(), PasteSettings.DEFAULT);
+    }
+
+    /**
+     * What pasting (or an array, in the direction the player faces) at {@code at} would place.
+     * Shared by server and preview. Null when the clipboard is empty.
+     */
+    @Nullable
+    public Clipboard.PastePlan pastePlan(Level level, ItemStack tool, BlockPos at, Direction facing) {
+        Clipboard clip = tool.get(ModDataComponents.CLIPBOARD.get());
+        if (clip == null || clip.size() == 0) return null;
+        PasteSettings settings = pasteSettings(tool);
+        boolean array = shape(tool) == ShapeMode.ARRAY;
+        int count = array ? settings.count() : 1;
+        BlockPos extent = clip.extent(settings.rotation(), settings.mirroring());
+        Direction dir = facing.getAxis().isHorizontal() ? facing : Direction.NORTH;
+        int along = dir.getAxis() == Direction.Axis.X ? extent.getX() : extent.getZ();
+        BlockPos step = BlockPos.ZERO.relative(dir, along);
+        List<Placement> out = new ArrayList<>();
+        Shapes.Problem problem = clip.plan(at, settings.rotation(), settings.mirroring(), count, step, tier.maxBlocks(),
+                pos -> level.isLoaded(pos) && !level.isOutsideBuildHeight(pos) && level.getBlockState(pos).canBeReplaced(),
+                out);
+        return new Clipboard.PastePlan(List.copyOf(out), problem);
     }
 
     /** Price-check and queue a plan, telling the player why if it's refused. @return true if queued. */
@@ -275,6 +355,10 @@ public class GlyphToolItem extends Item {
         if (tier == ToolTier.EMPOWERED) {
             tooltip.add(Component.translatable("tooltip.glyphwright.energy", EnergyCost.stored(stack))
                     .withStyle(ChatFormatting.AQUA));
+        }
+        Clipboard clip = stack.get(ModDataComponents.CLIPBOARD.get());
+        if (clip != null) {
+            tooltip.add(Component.translatable("tooltip.glyphwright.clipboard", clip.size()).withStyle(ChatFormatting.GOLD));
         }
         BlockPos anchor = stack.get(ModDataComponents.ANCHOR.get());
         if (anchor != null) {

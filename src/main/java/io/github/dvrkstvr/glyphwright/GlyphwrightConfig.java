@@ -22,6 +22,10 @@ public final class GlyphwrightConfig {
             .comment("Largest brush radius players can pick (the tier's block limit still applies).")
             .defineInRange("brushes.maxRadius", 8, 1, 32);
 
+    public static final ModConfigSpec.IntValue CLIPBOARD_MAX_BLOCKS = BUILDER
+            .comment("Most blocks one copy can hold (it is stored on the tool item, so keep it moderate).")
+            .defineInRange("clipboard.maxBlocks", 4096, 1, 65536);
+
     public static final ModConfigSpec.IntValue DORMANT_MAX_BLOCKS = BUILDER
             .comment("Most blocks a Dormant Glyph can place in one action.")
             .defineInRange("tiers.dormant.maxBlocks", 16, 1, 1_000_000);

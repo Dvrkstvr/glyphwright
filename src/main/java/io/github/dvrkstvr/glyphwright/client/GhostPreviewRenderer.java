@@ -7,7 +7,11 @@ import io.github.dvrkstvr.glyphwright.Glyphwright;
 import io.github.dvrkstvr.glyphwright.engine.ShapeMode;
 import io.github.dvrkstvr.glyphwright.engine.Shapes;
 import io.github.dvrkstvr.glyphwright.tool.GlyphToolItem;
+import io.github.dvrkstvr.glyphwright.engine.Placement;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.LightTexture;
@@ -51,7 +55,12 @@ public final class GhostPreviewRenderer {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) return;
         Minecraft mc = Minecraft.getInstance();
         ToolPreview preview = ToolPreview.current(mc);
-        if (preview == null || preview.plan() == null) return;
+        if (preview == null) return;
+        if (preview.paste() != null || (preview.shape() == ShapeMode.COPY && preview.boxMin() != null)) {
+            renderClipboard(mc, event, preview);
+            return;
+        }
+        if (preview.plan() == null) return;
 
         BlockPos anchor = preview.anchor();
         BlockPos end = preview.end();
@@ -103,6 +112,41 @@ public final class GhostPreviewRenderer {
             LevelRenderer.renderLineBox(pose, lines, new AABB(anchor).deflate(0.002), 1f, 0.8f, 1f, 0.9f);
         }
 
+        pose.popPose();
+        buffers.endBatch(RenderType.lines());
+    }
+
+    /** Copy: a cyan selection box. Paste / array: ghosts of every block, each in its own block type. */
+    private static void renderClipboard(Minecraft mc, RenderLevelStageEvent event, ToolPreview preview) {
+        PoseStack pose = event.getPoseStack();
+        Vec3 cam = event.getCamera().getPosition();
+        AABB box = AABB.encapsulatingFullBlocks(preview.boxMin(), preview.boxMax()).inflate(0.004);
+        if (preview.paste() != null && preview.paste().refused()) {
+            renderTooBig(mc, pose, cam, box);
+            return;
+        }
+        MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
+        pose.pushPose();
+        pose.translate(-cam.x, -cam.y, -cam.z);
+        boolean missing = preview.missingBlocks();
+        if (preview.paste() != null) {
+            Map<BlockState, List<BlockPos>> byState = new LinkedHashMap<>();
+            for (Placement p : preview.paste().placements()) {
+                byState.computeIfAbsent(p.state(), k -> new ArrayList<>()).add(p.pos());
+            }
+            for (Map.Entry<BlockState, List<BlockPos>> e : byState.entrySet()) {
+                if (e.getKey().getRenderShape() == RenderShape.MODEL) {
+                    renderGhostModels(mc, pose, buffers, e.getKey(), e.getValue(), missing, GHOST_SCALE);
+                }
+            }
+        }
+        VertexConsumer lines = buffers.getBuffer(RenderType.lines());
+        if (preview.paste() == null) {
+            LevelRenderer.renderLineBox(pose, lines, box, 0.2f, 0.9f, 0.9f, 1f); // copy selection
+        } else {
+            LevelRenderer.renderLineBox(pose, lines, box, missing ? 1f : 0.35f, missing ? 0.25f : 0.85f,
+                    missing ? 0.25f : 1f, 0.9f);
+        }
         pose.popPose();
         buffers.endBatch(RenderType.lines());
     }

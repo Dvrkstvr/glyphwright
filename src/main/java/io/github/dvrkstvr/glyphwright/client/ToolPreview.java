@@ -1,7 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.dvrkstvr.glyphwright.client;
 
+import io.github.dvrkstvr.glyphwright.engine.Clipboard.PastePlan;
 import io.github.dvrkstvr.glyphwright.engine.EditRules;
+import io.github.dvrkstvr.glyphwright.engine.Placement;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import net.minecraft.core.Direction;
+import net.minecraft.world.item.Item;
 import io.github.dvrkstvr.glyphwright.engine.ShapeMode;
 import io.github.dvrkstvr.glyphwright.engine.Shapes;
 import io.github.dvrkstvr.glyphwright.engine.source.PlayerInventorySource;
@@ -31,10 +37,16 @@ import org.jetbrains.annotations.Nullable;
  * @param aiming     the crosshair is on a block, so a right-click would actually do something
  * @param boxMin     bounding box corner of the planned shape (null without a plan)
  * @param boxMax     opposite bounding box corner
+ * @param paste      the planned paste or array (paste modes only)
+ * @param shortfall  for a paste: the first block you don't have enough of, and how many are missing
  */
 public record ToolPreview(GlyphToolItem tool, ItemStack held, ShapeMode shape, @Nullable BlockPos anchor,
                           @Nullable BlockPos end, @Nullable Shapes.Plan plan, @Nullable BlockItem block,
-                          int affordable, boolean aiming, @Nullable BlockPos boxMin, @Nullable BlockPos boxMax) {
+                          int affordable, boolean aiming, @Nullable BlockPos boxMin, @Nullable BlockPos boxMax,
+                          @Nullable PastePlan paste, @Nullable Shortfall shortfall) {
+
+    /** A paste needs {@code missing} more of {@code item} than you carry. */
+    public record Shortfall(Item item, int missing) {}
 
     public boolean free() {
         return affordable == Integer.MAX_VALUE;
@@ -42,6 +54,7 @@ public record ToolPreview(GlyphToolItem tool, ItemStack held, ShapeMode shape, @
 
     /** The build would be refused for lack of blocks. */
     public boolean missingBlocks() {
+        if (paste != null) return shortfall != null;
         return plan != null && !plan.refused() && affordable < plan.blocksNeeded();
     }
 
@@ -53,7 +66,8 @@ public record ToolPreview(GlyphToolItem tool, ItemStack held, ShapeMode shape, @
         if (!(held.getItem() instanceof GlyphToolItem tool)) return null;
 
         ShapeMode shape = GlyphToolItem.shape(held);
-        BlockPos anchor = shape.isBrush() ? null : held.get(ModDataComponents.ANCHOR.get());
+        boolean pasting = shape == ShapeMode.PASTE || shape == ShapeMode.ARRAY;
+        BlockPos anchor = shape.isBrush() || pasting ? null : held.get(ModDataComponents.ANCHOR.get());
         BlockHitResult hit = null;
         if (shape.isBrush()) {
             hit = GlyphToolItem.brushHit(player, mc.getTimer().getGameTimeDeltaPartialTick(true));
@@ -74,7 +88,23 @@ public record ToolPreview(GlyphToolItem tool, ItemStack held, ShapeMode shape, @
         BlockPos end = null;
         Shapes.Plan plan = null;
         BlockPos[] box = null;
-        if (shape.isBrush()) {
+        PastePlan paste = null;
+        Shortfall shortfall = null;
+        if (pasting) {
+            if (target != null) {
+                paste = cachedPaste(mc.level, tool, held, target, player.getDirection());
+                if (paste != null) {
+                    box = placementBounds(paste, target);
+                    shortfall = shortfall(player, tool, paste);
+                }
+            }
+        } else if (shape == ShapeMode.COPY) {
+            // Copy corners are the clicked blocks themselves.
+            if (anchor != null) {
+                end = hit != null ? hit.getBlockPos() : anchor;
+                box = new BlockPos[] {anchor, end};
+            }
+        } else if (shape.isBrush()) {
             if (hit != null) {
                 int radius = GlyphToolItem.radius(held);
                 BlockPos center = GlyphToolItem.brushCenter(mc.level, hit, shape, radius);
@@ -98,7 +128,50 @@ public record ToolPreview(GlyphToolItem tool, ItemStack held, ShapeMode shape, @
             affordable = PlayerInventorySource.countUsable(player, block);
         }
         return new ToolPreview(tool, held, shape, anchor, end, plan, block, affordable, target != null,
-                box == null ? null : box[0], box == null ? null : box[1]);
+                box == null ? null : box[0], box == null ? null : box[1], paste, shortfall);
+    }
+
+    /** The block-aligned bounds of a paste, or just the click spot if it places nothing. */
+    private static BlockPos[] placementBounds(PastePlan paste, BlockPos at) {
+        if (paste.placements().isEmpty()) return new BlockPos[] {at, at};
+        int x0 = Integer.MAX_VALUE, y0 = Integer.MAX_VALUE, z0 = Integer.MAX_VALUE;
+        int x1 = Integer.MIN_VALUE, y1 = Integer.MIN_VALUE, z1 = Integer.MIN_VALUE;
+        for (Placement p : paste.placements()) {
+            x0 = Math.min(x0, p.pos().getX()); y0 = Math.min(y0, p.pos().getY()); z0 = Math.min(z0, p.pos().getZ());
+            x1 = Math.max(x1, p.pos().getX()); y1 = Math.max(y1, p.pos().getY()); z1 = Math.max(z1, p.pos().getZ());
+        }
+        return new BlockPos[] {new BlockPos(x0, y0, z0), new BlockPos(x1, y1, z1)};
+    }
+
+    /** The first item the paste needs more of than the player has, or null if it's affordable (or free). */
+    private static @Nullable Shortfall shortfall(LocalPlayer player, GlyphToolItem tool, PastePlan paste) {
+        if (player.getAbilities().instabuild || tool.tier() == ToolTier.ASCENDED) return null;
+        Map<Item, Integer> needed = new LinkedHashMap<>();
+        for (Placement p : paste.placements()) {
+            if (p.item() != null) needed.merge(p.item(), 1, Integer::sum);
+        }
+        for (Map.Entry<Item, Integer> e : needed.entrySet()) {
+            int have = PlayerInventorySource.countUsable(player, e.getKey());
+            if (have < e.getValue()) return new Shortfall(e.getKey(), e.getValue() - have);
+        }
+        return null;
+    }
+
+    private record PasteKey(Level level, BlockPos at, Direction facing, ShapeMode shape, Object clipboard,
+                            Object settings, int max, long tick) {}
+
+    private static PasteKey lastPasteKey;
+    private static PastePlan lastPaste;
+
+    private static @Nullable PastePlan cachedPaste(Level level, GlyphToolItem tool, ItemStack held, BlockPos at,
+                                                             Direction facing) {
+        PasteKey key = new PasteKey(level, at, facing, GlyphToolItem.shape(held), held.get(ModDataComponents.CLIPBOARD.get()),
+                GlyphToolItem.pasteSettings(held), tool.tier().maxBlocks(), level.getGameTime() / 5);
+        if (!key.equals(lastPasteKey)) {
+            lastPaste = tool.pastePlan(level, held, at, facing);
+            lastPasteKey = key;
+        }
+        return lastPaste;
     }
 
     private record PlanKey(Level level, BlockPos anchor, BlockPos end, ShapeMode shape, int radius, int max,
