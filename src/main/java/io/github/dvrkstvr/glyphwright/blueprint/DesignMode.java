@@ -455,8 +455,17 @@ public final class DesignMode {
             }
             if (refuse(sp, plan.problem(), room)) return;
             Map<BlockPos, BlockState> changes = new LinkedHashMap<>();
-            for (Placement p : plan.placements()) changes.put(p.pos(), p.state());
+            Block missing = null;
+            for (Placement p : plan.placements()) {
+                // Same rule as picking: only blocks you carry become ghosts.
+                if (carries(sp, tool, p.state().getBlock())) changes.put(p.pos(), p.state());
+                else if (missing == null) missing = p.state().getBlock();
+            }
             placed(sp, changes);
+            if (missing != null) {
+                sp.displayClientMessage(Component.translatable("message.glyphwright.design_skipped", missing.getName())
+                        .withStyle(ChatFormatting.GOLD), true);
+            }
             return;
         }
 

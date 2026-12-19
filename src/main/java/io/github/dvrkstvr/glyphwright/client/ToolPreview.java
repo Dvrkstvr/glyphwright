@@ -205,7 +205,7 @@ public record ToolPreview(GlyphToolItem tool, ItemStack held, ShapeMode shape, @
                 Direction facing = player.getDirection();
                 paste = (PastePlan) cachedDesign(new DesignKey(level, at, null, shape, facing, held.get(ModDataComponents.CLIPBOARD.get()),
                         GlyphToolItem.pasteSettings(held), null, max),
-                        () -> GlyphToolItem.pastePlan(held, at, facing, max, free));
+                        () -> carriedOnly(player, held, GlyphToolItem.pastePlan(held, at, facing, max, free)));
                 if (paste != null) box = placementBounds(paste, at);
             }
         } else if (shape.isTerrain() || state == null) {
@@ -236,6 +236,16 @@ public record ToolPreview(GlyphToolItem tool, ItemStack held, ShapeMode shape, @
         }
         return new ToolPreview(tool, held, shape, anchor, end, plan, block, Integer.MAX_VALUE, aim != null,
                 box == null ? null : box[0], box == null ? null : box[1], paste, null, state, true, null);
+    }
+
+    /** Design mode only ghosts blocks you carry: drop the rest from a paste preview, like the server does. */
+    private static @Nullable PastePlan carriedOnly(LocalPlayer player, ItemStack held, @Nullable PastePlan plan) {
+        if (plan == null || plan.refused()) return plan;
+        java.util.List<Placement> kept = new java.util.ArrayList<>(plan.placements().size());
+        for (Placement p : plan.placements()) {
+            if (DesignMode.carries(player, held, p.state().getBlock())) kept.add(p);
+        }
+        return new PastePlan(java.util.List.copyOf(kept), plan.problem());
     }
 
     private record DesignKey(Level level, BlockPos a, @Nullable BlockPos b, ShapeMode shape, @Nullable Direction facing,

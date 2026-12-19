@@ -126,5 +126,6 @@
   "message.glyphwright.build_missing": "You have no %s for that ghost.",
   "message.glyphwright.build_partial": "Building %s ghosts; %s more need %s.",
   "message.glyphwright.build_ghosts": "Building %s ghosts.",
-  "message.glyphwright.design_not_carried": "You need some %s with you to design with it."
+  "message.glyphwright.design_not_carried": "You need some %s with you to design with it.",
+  "message.glyphwright.design_skipped": "Some ghosts were left out: you don't carry %s (or other blocks)."
 }
