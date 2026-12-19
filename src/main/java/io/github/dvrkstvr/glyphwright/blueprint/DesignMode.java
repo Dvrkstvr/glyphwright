@@ -378,8 +378,23 @@ public final class DesignMode {
                     .withStyle(ChatFormatting.RED), true);
             return;
         }
+        if (!carries(sp, tool, block)) {
+            sp.displayClientMessage(Component.translatable("message.glyphwright.design_not_carried", block.getName())
+                    .withStyle(ChatFormatting.RED), true);
+            return;
+        }
         tool.set(ModDataComponents.DESIGN_BLOCK.get(), block);
         sp.displayClientMessage(Component.translatable("message.glyphwright.design_block", block.getName()), true);
+    }
+
+    /**
+     * Ghosts may only be blocks you carry (Calvin's rule), so designs stay buildable from what you own.
+     * Creative players and the Ascended Glyph may use any block.
+     */
+    public static boolean carries(Player player, ItemStack tool, Block block) {
+        if (player.getAbilities().instabuild) return true;
+        if (tool.getItem() instanceof GlyphToolItem glyph && glyph.tier() == io.github.dvrkstvr.glyphwright.tool.ToolTier.ASCENDED) return true;
+        return io.github.dvrkstvr.glyphwright.engine.source.PlayerInventorySource.countUsable(player, block.asItem()) > 0;
     }
 
     public static void handleAction(ServerPlayer sp, DesignActionPayload action) {
@@ -453,6 +468,11 @@ public final class DesignMode {
         Block block = tool.get(ModDataComponents.DESIGN_BLOCK.get());
         if (block == null || !designable(block)) {
             sp.displayClientMessage(Component.translatable("message.glyphwright.design_no_block").withStyle(ChatFormatting.RED), true);
+            return;
+        }
+        if (!carries(sp, tool, block)) {
+            sp.displayClientMessage(Component.translatable("message.glyphwright.design_not_carried", block.getName())
+                    .withStyle(ChatFormatting.RED), true);
             return;
         }
         if (mode.usesAnchor()) {

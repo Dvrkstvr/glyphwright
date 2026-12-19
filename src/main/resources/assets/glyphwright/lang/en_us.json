@@ -88,9 +88,9 @@
   "key.glyphwright.design": "Design mode (on / off)",
   "key.glyphwright.picker": "Block picker",
   "key.glyphwright.design_undo": "Undo ghost change",
-  "screen.glyphwright.picker": "Choose a block to design with",
+  "screen.glyphwright.picker": "Choose a block you carry",
   "screen.glyphwright.picker.search": "Search blocks…",
-  "screen.glyphwright.picker.none": "No block matches",
+  "screen.glyphwright.picker.none": "No carried block matches",
   "screen.glyphwright.picker.count": "%s blocks · click or press Enter",
   "message.glyphwright.design_on": "Design mode: fly and place free ghost blocks.",
   "message.glyphwright.design_off": "Back from Design mode.",
@@ -114,7 +114,7 @@
   "hud.glyphwright.design_no_terrain": "Terrain brushes don't work on ghosts",
   "hud.glyphwright.design_copy_first": "Right-click: first corner (ghosts are copied too)",
   "hud.glyphwright.design_too_many": "Too many ghosts for one click",
-  "hud.glyphwright.design_need_block": "Middle-click a block or press %s to choose one",
+  "hud.glyphwright.design_need_block": "Middle-click a block you carry, or press %s",
   "hud.glyphwright.design_nothing": "No room for ghosts here",
   "hud.glyphwright.design_place": "Right-click: place %s ghosts",
   "message.glyphwright.design_not_safe": "Stand on solid ground, out of water, lava and fire, to start Design mode.",
@@ -151,5 +151,6 @@
   "message.glyphwright.board_full": "Your board is full (%s templates). Delete one first.",
   "message.glyphwright.import_missing": "No structure called %s.",
   "message.glyphwright.import_empty": "%s has no blocks a glyph can place.",
-  "message.glyphwright.imported": "Imported %s blocks as \"%s\" and loaded it onto your glyph."
+  "message.glyphwright.imported": "Imported %s blocks as \"%s\" and loaded it onto your glyph.",
+  "message.glyphwright.design_not_carried": "You need some %s with you to design with it."
 }
