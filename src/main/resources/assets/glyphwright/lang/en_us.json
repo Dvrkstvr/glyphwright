@@ -152,5 +152,6 @@
   "message.glyphwright.import_missing": "No structure called %s.",
   "message.glyphwright.import_empty": "%s has no blocks a glyph can place.",
   "message.glyphwright.imported": "Imported %s blocks as \"%s\" and loaded it onto your glyph.",
-  "message.glyphwright.design_not_carried": "You need some %s with you to design with it."
+  "message.glyphwright.design_not_carried": "You need some %s with you to design with it.",
+  "message.glyphwright.design_skipped": "Some ghosts were left out: you don't carry %s (or other blocks)."
 }
