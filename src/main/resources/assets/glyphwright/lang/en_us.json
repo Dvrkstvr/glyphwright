@@ -37,7 +37,7 @@
   "hud.glyphwright.no_block": "no block: hold one in your off hand",
   "hud.glyphwright.block_count": "%s ×%s",
   "hud.glyphwright.click_set_start": "Right-click a block: set start point",
-  "hud.glyphwright.click_build": "Right-click: build %s blocks",
+  "hud.glyphwright.click_build": "Right-click: change %s blocks",
   "hud.glyphwright.missing": "Needs %s blocks, you have %s",
   "hud.glyphwright.need_block": "Aim at a block or hold one in your off hand",
   "hud.glyphwright.too_many": "Too big: this tool places at most %s blocks",
@@ -56,5 +56,10 @@
   "tooltip.glyphwright.radius": "Brush radius: %s",
   "key.categories.glyphwright": "Glyphwright",
   "key.glyphwright.radius_up": "Brush radius +",
-  "key.glyphwright.radius_down": "Brush radius −"
+  "key.glyphwright.radius_down": "Brush radius −",
+  "shape.glyphwright.paint": "Paint brush",
+  "shape.glyphwright.flatten": "Flatten brush",
+  "shape.glyphwright.smooth": "Smooth brush",
+  "hud.glyphwright.need_offhand": "Hold the paint block in your off hand",
+  "message.glyphwright.undo_broken": "%s broken blocks can't come back: you kept their drops."
 }

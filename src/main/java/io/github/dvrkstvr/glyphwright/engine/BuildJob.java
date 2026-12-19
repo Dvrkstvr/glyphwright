@@ -13,27 +13,31 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.neoforge.common.CommonHooks;
 import net.neoforged.neoforge.common.util.BlockSnapshot;
 import net.neoforged.neoforge.event.EventHooks;
 
 /**
- * Places a planned list of blocks over several ticks. Items and costs are taken block by
- * block, at the moment of placement, so cancelling (logout, out of food) never loses anything.
+ * Applies a planned list of changes over several ticks. Items and costs are taken change by
+ * change, at the moment it happens, so cancelling (logout, out of food) never loses anything.
  */
 final class BuildJob implements Job {
     private final Deque<Placement> remaining;
     private final BlockSource source;
     private final CostPolicy cost;
     private final ItemStack tool;
+    private final EditRules rules;
     private final List<UndoEntry> done = new ArrayList<>();
     private boolean outOfResources;
 
-    BuildJob(List<Placement> plan, BlockSource source, CostPolicy cost, ItemStack tool) {
+    BuildJob(List<Placement> plan, BlockSource source, CostPolicy cost, ItemStack tool, EditRules rules) {
         this.remaining = new ArrayDeque<>(plan);
         this.source = source;
         this.cost = cost;
         this.tool = tool;
+        this.rules = rules;
     }
 
     @Override
@@ -43,31 +47,58 @@ final class BuildJob implements Job {
             Placement p = remaining.poll();
             if (!level.isLoaded(p.pos()) || !level.mayInteract(player, p.pos())) continue;
             BlockState before = level.getBlockState(p.pos());
-            if (!before.canBeReplaced()) continue;
+            boolean breaks = p.action() != Placement.Action.PLACE;
+            if (breaks ? !rules.canBreak(level, p.pos(), before) : !before.canBeReplaced()) continue;
+            if (p.action() == Placement.Action.REPLACE && before == p.state()) continue;
 
-            if (source.extract(player, p.item(), 1) < 1) {
+            // Respect land claims, protection mods and adventure mode before charging anything.
+            if (breaks && CommonHooks.fireBlockBreak(level, player.gameMode.getGameModeForPlayer(), player, p.pos(), before)
+                    .isCanceled()) {
+                continue;
+            }
+            if (p.item() != null && source.extract(player, p.item(), 1) < 1) {
                 outOfResources = true;
                 break;
             }
             if (!cost.chargeOne(player, tool)) {
-                source.giveBack(player, new ItemStack(p.item()));
+                if (p.item() != null) source.giveBack(player, new ItemStack(p.item()));
                 outOfResources = true;
                 break;
             }
 
-            // Respect land claims and protection mods: fire the normal place event.
+            List<ItemStack> drops = breaks ? Block.getDrops(before, level, p.pos(), null, player, tool) : List.of();
+
             BlockSnapshot snapshot = BlockSnapshot.create(level.dimension(), level, p.pos());
             level.setBlock(p.pos(), p.state(), Block.UPDATE_ALL);
-            if (EventHooks.onBlockPlace(player, snapshot, Direction.UP)) {
+            if (p.item() != null && EventHooks.onBlockPlace(player, snapshot, Direction.UP)) {
                 level.setBlock(p.pos(), before, Block.UPDATE_ALL);
                 source.giveBack(player, new ItemStack(p.item()));
                 continue;
             }
-            done.add(new UndoEntry(p.pos(), before, p.state(), p.item()));
+            if (breaks) {
+                level.levelEvent(2001, p.pos(), Block.getId(before)); // break particles and sound
+                giveDrops(level, player, p, drops);
+            }
+            // Broken blocks only come back on undo when nothing was dropped for them (creative).
+            BlockState restoreTo = breaks && rules.drops() != EditRules.Drops.NONE ? Blocks.AIR.defaultBlockState() : before;
+            done.add(new UndoEntry(p.pos(), restoreTo, p.state(), p.item()));
             changed++;
         }
         if (outOfResources) remaining.clear();
         return remaining.isEmpty() ? -1 : changed;
+    }
+
+    private void giveDrops(ServerLevel level, ServerPlayer player, Placement p, List<ItemStack> drops) {
+        for (ItemStack drop : drops) {
+            if (drop.isEmpty()) continue;
+            switch (rules.drops()) {
+                case WORLD -> Block.popResource(level, p.pos(), drop);
+                case INVENTORY -> {
+                    if (!player.getInventory().add(drop)) player.drop(drop, false);
+                }
+                case NONE -> {}
+            }
+        }
     }
 
     @Override
