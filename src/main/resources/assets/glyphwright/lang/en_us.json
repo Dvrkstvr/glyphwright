@@ -119,5 +119,6 @@
   "hud.glyphwright.design_place": "Right-click: place %s ghosts",
   "message.glyphwright.design_not_safe": "Stand on solid ground, out of water, lava and fire, to start Design mode.",
   "message.glyphwright.design_in_combat": "You can't start Design mode right after taking damage.",
-  "message.glyphwright.design_not_carried": "You need some %s with you to design with it."
+  "message.glyphwright.design_not_carried": "You need some %s with you to design with it.",
+  "message.glyphwright.design_skipped": "Some ghosts were left out: you don't carry %s (or other blocks)."
 }
