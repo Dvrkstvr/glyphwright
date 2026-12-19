@@ -6,7 +6,6 @@ import io.github.dvrkstvr.glyphwright.engine.Clipboard;
 import io.github.dvrkstvr.glyphwright.engine.Placement;
 import io.github.dvrkstvr.glyphwright.engine.Shapes;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -15,10 +14,13 @@ import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.CropBlock;
+import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.SlabType;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
@@ -78,10 +80,31 @@ public final class ClipboardTests {
         Set<BlockPos> twice = positions(clip.transformed(BlockPos.ZERO, Rotation.CLOCKWISE_180, Mirror.NONE));
         h.assertTrue(twice.contains(new BlockPos(-2, 0, 0)), "180° should run along -x: " + twice);
 
-        // Mirroring a turned copy keeps every block and makes no overlaps.
+        // The mirror flips z before turning: the row (all z=0) stays put, but the stair turns round.
         List<Clipboard.Entry> mirrored = clip.transformed(BlockPos.ZERO, Rotation.CLOCKWISE_90, Mirror.LEFT_RIGHT);
-        h.assertTrue(positions(mirrored).size() == 4, "mirror lost blocks");
-        h.assertTrue(new HashSet<>(positions(mirrored)).size() == positions(mirrored).size(), "mirror made duplicates");
+        h.assertTrue(positions(mirrored).equals(turnedPos), "mirrored positions wrong: " + positions(mirrored));
+        BlockState flipped = mirrored.stream().filter(e -> e.pos().getY() == 1).findFirst().orElseThrow().state();
+        h.assertTrue(flipped.getValue(StairBlock.FACING) == Direction.WEST, "mirrored stair should face west, faces " + flipped.getValue(StairBlock.FACING));
+        h.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void sanitizedStates(GameTestHelper h) {
+        h.assertTrue(Clipboard.sanitize(Blocks.WHEAT.defaultBlockState().setValue(CropBlock.AGE, 7)).getValue(CropBlock.AGE) == 0,
+                "crop age should reset");
+        h.assertTrue(Clipboard.sanitize(Blocks.OAK_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.DOUBLE))
+                .getValue(SlabBlock.TYPE) == SlabType.BOTTOM, "double slab should paste as one slab");
+        h.assertTrue(Clipboard.sanitize(Blocks.LAVA_CAULDRON.defaultBlockState()) == null, "lava cauldron copied");
+        h.assertTrue(Clipboard.sanitize(Blocks.OAK_DOOR.defaultBlockState()) == null, "door copied");
+        h.assertTrue(Clipboard.sanitize(Blocks.WATER.defaultBlockState()) == null, "water copied");
+        BlockState wetStair = Blocks.OAK_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.WEST)
+                .setValue(StairBlock.WATERLOGGED, true);
+        BlockState dryStair = Clipboard.sanitize(wetStair);
+        h.assertTrue(dryStair != null && !dryStair.getValue(StairBlock.WATERLOGGED)
+                && dryStair.getValue(StairBlock.FACING) == Direction.WEST, "waterlogged stair should copy dry, same facing");
+        // Crafted data: an out-of-range palette index empties the clipboard instead of crashing.
+        Clipboard bad = new Clipboard(List.of(Blocks.STONE.defaultBlockState()), List.of(0, 0, 0, 5));
+        h.assertTrue(bad.size() == 0, "bad palette index accepted");
         h.succeed();
     }
 

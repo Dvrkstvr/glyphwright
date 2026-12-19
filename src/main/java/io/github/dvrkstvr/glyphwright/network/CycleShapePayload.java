@@ -30,10 +30,12 @@ public record CycleShapePayload(int step) implements CustomPacketPayload {
         if (!(ctx.player() instanceof ServerPlayer player)) return;
         ItemStack held = player.getMainHandItem();
         if (!(held.getItem() instanceof GlyphToolItem)) return;
-        ShapeMode next = GlyphToolItem.shape(held).cycle(Integer.signum(payload.step()));
+        ShapeMode previous = GlyphToolItem.shape(held);
+        ShapeMode next = previous.cycle(Integer.signum(payload.step()));
         held.set(ModDataComponents.SHAPE.get(), next);
-        // Brushes don't use a start point; drop it so it can't linger invisibly.
-        if (next.isBrush()) held.remove(ModDataComponents.ANCHOR.get());
+        // Brushes and pastes don't use a start point, and a copy corner is the clicked block while a build
+        // corner is the spot in front of it: drop the old one so it can't linger or be reused wrongly.
+        if (next.isBrush() || next.isClipboard() || previous.isClipboard()) held.remove(ModDataComponents.ANCHOR.get());
         player.displayClientMessage(Component.translatable("message.glyphwright.shape", next.displayName()), true);
     }
 }

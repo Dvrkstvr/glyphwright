@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -15,21 +16,64 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.block.AbstractCauldronBlock;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.MultifaceBlock;
+import net.minecraft.world.level.block.VineBlock;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.Property;
+import net.minecraft.world.level.block.state.properties.SlabType;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * A copied region: block states relative to the first corner you clicked. Air, fluids and blocks
- * without an item (fire, portals) are left out, so pasting only ever needs items you can hold.
+ * A copied region: block states relative to the first corner you clicked. Only blocks that
+ * {@link #sanitize} accepts are kept, so pasting only ever needs items you can hold.
  *
  * @param palette distinct block states
  * @param data    four ints per block: x, y, z (relative to the copy origin), palette index
  */
 public record Clipboard(List<BlockState> palette, List<Integer> data) {
+    /** Hard ceiling on stored blocks, whatever the config says, so a crafted item can't stall the server. */
+    public static final int HARD_MAX_BLOCKS = 16_384;
+
+    /**
+     * Properties a paste keeps: which way a block faces and how it's shaped. Everything else (crop age,
+     * candle and snow counts, cauldron or composter levels, powered, lit, open, extended...) goes back
+     * to its default, so a paste never makes something worth more than the one item it costs.
+     */
+    private static final Set<Property<?>> KEPT = Set.of(
+            BlockStateProperties.FACING, BlockStateProperties.HORIZONTAL_FACING, BlockStateProperties.FACING_HOPPER,
+            BlockStateProperties.VERTICAL_DIRECTION, BlockStateProperties.ORIENTATION,
+            BlockStateProperties.AXIS, BlockStateProperties.HORIZONTAL_AXIS,
+            BlockStateProperties.HALF, BlockStateProperties.SLAB_TYPE, BlockStateProperties.STAIRS_SHAPE,
+            BlockStateProperties.RAIL_SHAPE, BlockStateProperties.RAIL_SHAPE_STRAIGHT,
+            BlockStateProperties.ROTATION_16, BlockStateProperties.DOOR_HINGE, BlockStateProperties.ATTACH_FACE,
+            BlockStateProperties.BELL_ATTACHMENT, BlockStateProperties.HANGING,
+            BlockStateProperties.NORTH, BlockStateProperties.EAST, BlockStateProperties.SOUTH,
+            BlockStateProperties.WEST, BlockStateProperties.UP, BlockStateProperties.DOWN,
+            BlockStateProperties.NORTH_WALL, BlockStateProperties.EAST_WALL, BlockStateProperties.SOUTH_WALL,
+            BlockStateProperties.WEST_WALL);
+
+    /** Untrusted input (a crafted item) is cleaned the same way as a fresh copy; bad data becomes an empty clipboard. */
+    public Clipboard {
+        List<BlockState> cleanPalette = new ArrayList<>(palette.size());
+        for (BlockState state : palette) {
+            BlockState clean = sanitize(state);
+            cleanPalette.add(clean == null ? Blocks.AIR.defaultBlockState() : clean);
+        }
+        boolean valid = data.size() % 4 == 0 && data.size() / 4 <= HARD_MAX_BLOCKS;
+        for (int i = 3; valid && i < data.size(); i += 4) {
+            int id = data.get(i);
+            valid = id >= 0 && id < cleanPalette.size();
+        }
+        palette = valid ? List.copyOf(cleanPalette) : List.of();
+        data = valid ? List.copyOf(data) : List.of();
+    }
     public static final Codec<Clipboard> CODEC = RecordCodecBuilder.create(i -> i.group(
             BlockState.CODEC.listOf().fieldOf("palette").forGetter(Clipboard::palette),
             Codec.INT.listOf().fieldOf("data").forGetter(Clipboard::data)
@@ -60,9 +104,33 @@ public record Clipboard(List<BlockState> palette, List<Integer> data) {
         return item == Items.AIR ? null : item;
     }
 
-    /** Whether a block is worth copying: something solid you could place from an item. */
-    public static boolean copyable(BlockState state) {
-        return !state.isAir() && state.getFluidState().isEmpty() && itemFor(state) != null;
+    /**
+     * The state a paste would place for this block, or null if it can't be copied: air, fluids, blocks
+     * without an item, two-part blocks (doors, beds, tall plants, which cost one item but are two blocks),
+     * filled cauldrons and climbing faces (vines, lichen) whose worth depends on their state.
+     * Waterlogging is dropped; facing and shape are kept; every other property is reset to its default.
+     */
+    public static @Nullable BlockState sanitize(BlockState state) {
+        if (state.isAir() || itemFor(state) == null) return null;
+        Block block = state.getBlock();
+        if (state.hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF) || state.hasProperty(BlockStateProperties.BED_PART)) return null;
+        if (block instanceof AbstractCauldronBlock && block != Blocks.CAULDRON) return null;
+        if (block instanceof MultifaceBlock || block instanceof VineBlock) return null;
+        if (state.hasProperty(BlockStateProperties.WATERLOGGED)) state = state.setValue(BlockStateProperties.WATERLOGGED, false);
+        if (!state.getFluidState().isEmpty()) return null;
+        BlockState clean = block.defaultBlockState();
+        for (Property<?> property : state.getProperties()) {
+            if (KEPT.contains(property)) clean = copy(state, clean, property);
+        }
+        // A double slab is two slabs; paste one so it costs what it's worth.
+        if (clean.hasProperty(BlockStateProperties.SLAB_TYPE) && clean.getValue(BlockStateProperties.SLAB_TYPE) == SlabType.DOUBLE) {
+            clean = clean.setValue(BlockStateProperties.SLAB_TYPE, SlabType.BOTTOM);
+        }
+        return clean;
+    }
+
+    private static <T extends Comparable<T>> BlockState copy(BlockState from, BlockState to, Property<T> property) {
+        return to.setValue(property, from.getValue(property));
     }
 
     /**
@@ -76,8 +144,8 @@ public record Clipboard(List<BlockState> palette, List<Integer> data) {
         Map<BlockState, Integer> index = new HashMap<>();
         List<Integer> data = new ArrayList<>();
         for (BlockPos p : BlockPos.betweenClosed(min, maxPos)) {
-            BlockState state = level.getBlockState(p);
-            if (!copyable(state)) continue;
+            BlockState state = sanitize(level.getBlockState(p));
+            if (state == null) continue;
             if (data.size() / 4 >= max) return null;
             int id = index.computeIfAbsent(state, s -> {
                 palette.add(s);
@@ -88,7 +156,7 @@ public record Clipboard(List<BlockState> palette, List<Integer> data) {
             data.add(p.getZ() - a.getZ());
             data.add(id);
         }
-        return new Clipboard(List.copyOf(palette), List.copyOf(data));
+        return new Clipboard(palette, data);
     }
 
     /** Every block, rotated and mirrored around the copy origin, then moved so the origin lands on {@code at}. */

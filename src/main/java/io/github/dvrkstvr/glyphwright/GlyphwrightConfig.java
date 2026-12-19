@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.dvrkstvr.glyphwright;
 
+import io.github.dvrkstvr.glyphwright.engine.Clipboard;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
 /** Server-side balance knobs. Pack makers can re-gate every tier from here. */
@@ -24,7 +25,7 @@ public final class GlyphwrightConfig {
 
     public static final ModConfigSpec.IntValue CLIPBOARD_MAX_BLOCKS = BUILDER
             .comment("Most blocks one copy can hold (it is stored on the tool item, so keep it moderate).")
-            .defineInRange("clipboard.maxBlocks", 4096, 1, 65536);
+            .defineInRange("clipboard.maxBlocks", 4096, 1, Clipboard.HARD_MAX_BLOCKS);
 
     public static final ModConfigSpec.IntValue DORMANT_MAX_BLOCKS = BUILDER
             .comment("Most blocks a Dormant Glyph can place in one action.")

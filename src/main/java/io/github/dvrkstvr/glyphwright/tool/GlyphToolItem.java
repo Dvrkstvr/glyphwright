@@ -128,9 +128,13 @@ public class GlyphToolItem extends Item {
     /** Second copy click: read the box into the tool's clipboard. Copying is free. */
     private InteractionResult copyUse(ServerPlayer sp, ItemStack tool, BlockPos a, BlockPos b) {
         Level level = sp.level();
+        // A failed copy starts over, so holding the button can't rescan a huge box every few ticks.
+        tool.remove(ModDataComponents.ANCHOR.get());
+        sp.getCooldowns().addCooldown(this, BRUSH_COOLDOWN_TICKS);
+        int cap = GlyphwrightConfig.CLIPBOARD_MAX_BLOCKS.get();
         long volume = (long) (Math.abs(a.getX() - b.getX()) + 1) * (Math.abs(a.getY() - b.getY()) + 1)
                 * (Math.abs(a.getZ() - b.getZ()) + 1);
-        if (volume > Shapes.MAX_SCAN_VOLUME) {
+        if (volume > Math.min(Shapes.MAX_SCAN_VOLUME, cap * 16L)) {
             sp.displayClientMessage(Component.translatable("message.glyphwright.too_far").withStyle(ChatFormatting.RED), true);
             return InteractionResult.FAIL;
         }
@@ -138,20 +142,20 @@ public class GlyphToolItem extends Item {
             sp.displayClientMessage(Component.translatable("message.glyphwright.not_loaded").withStyle(ChatFormatting.RED), true);
             return InteractionResult.FAIL;
         }
-        int cap = GlyphwrightConfig.CLIPBOARD_MAX_BLOCKS.get();
         Clipboard clip = Clipboard.capture(level, a, b, cap);
         if (clip == null) {
             sp.displayClientMessage(Component.translatable("message.glyphwright.copy_too_big", cap).withStyle(ChatFormatting.RED), true);
             return InteractionResult.FAIL;
         }
         tool.set(ModDataComponents.CLIPBOARD.get(), clip);
-        tool.remove(ModDataComponents.ANCHOR.get());
         sp.displayClientMessage(Component.translatable("message.glyphwright.copied", clip.size()), true);
         return InteractionResult.CONSUME;
     }
 
     /** Paste or array click: place the clipboard with its origin at {@code at}. */
     private InteractionResult pasteUse(ServerPlayer sp, ItemStack tool, BlockPos at) {
+        // Big arrays scan a lot; holding the button shouldn't repeat that every few ticks.
+        sp.getCooldowns().addCooldown(this, BRUSH_COOLDOWN_TICKS);
         Clipboard.PastePlan plan = pastePlan(sp.level(), tool, at, sp.getDirection());
         if (plan == null) {
             sp.displayClientMessage(Component.translatable("message.glyphwright.clipboard_empty"), true);

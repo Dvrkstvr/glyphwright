@@ -19,6 +19,12 @@ public record PasteSettings(int turns, boolean mirror, int count) {
     public static final int MAX_COUNT = 64;
     public static final PasteSettings DEFAULT = new PasteSettings(0, false, 2);
 
+    /** Values from an item can be crafted; keep them in range. */
+    public PasteSettings {
+        turns = Math.floorMod(turns, 4);
+        count = Math.max(1, Math.min(MAX_COUNT, count));
+    }
+
     public static final Codec<PasteSettings> CODEC = RecordCodecBuilder.create(i -> i.group(
             Codec.INT.fieldOf("turns").forGetter(PasteSettings::turns),
             Codec.BOOL.fieldOf("mirror").forGetter(PasteSettings::mirror),
