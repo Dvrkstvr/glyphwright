@@ -15,12 +15,12 @@ public final class ModCreativeTabs {
     public static final DeferredHolder<CreativeModeTab, CreativeModeTab> MAIN = TABS.register("main",
             () -> CreativeModeTab.builder()
                     .title(Component.translatable("itemGroup.glyphwright"))
-                    .icon(() -> ModItems.RUNIC_TABLET.get().getDefaultInstance())
+                    .icon(() -> ModItems.DORMANT_GLYPH.get().getDefaultInstance())
                     .displayItems((params, output) -> {
-                        output.accept(ModItems.RUNIC_TABLET.get());
-                        output.accept(ModItems.AWAKENED_TABLET.get());
-                        output.accept(ModItems.ARCANE_ENGINE.get());
-                        output.accept(ModItems.CREATIVE_CODEX.get());
+                        output.accept(ModItems.DORMANT_GLYPH.get());
+                        output.accept(ModItems.KINDLED_GLYPH.get());
+                        output.accept(ModItems.EMPOWERED_GLYPH.get());
+                        output.accept(ModItems.ASCENDED_GLYPH.get());
                     })
                     .build());
 

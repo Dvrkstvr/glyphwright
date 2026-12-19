@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:item/handheld",
   "textures": {
-    "layer0": "glyphwright:item/awakened_tablet"
+    "layer0": "glyphwright:item/kindled_glyph"
   }
 }

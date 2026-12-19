@@ -14,11 +14,11 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
  */
 public record EditRules(Tier harvest, Drops drops) {
     public enum Drops {
-        /** Dropped in the world at the broken block (Runic Tablet). */
+        /** Dropped in the world at the broken block (Dormant Glyph). */
         WORLD,
-        /** Straight into the player's inventory, overflow at their feet (Awakened Tablet, Arcane Engine). */
+        /** Straight into the player's inventory, overflow at their feet (Kindled Glyph, Empowered Glyph). */
         INVENTORY,
-        /** Deleted (Creative Codex, creative game mode). */
+        /** Deleted (Ascended Glyph, creative game mode). */
         NONE
     }
 

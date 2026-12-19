@@ -2,13 +2,13 @@
 
 ## Lore and progression: magic → tech
 
-1. **Runic Tablet**: a carved stone slab. Cheap vanilla recipe. Small edits, costs hunger.
-2. **Awakened Tablet**: enchant the Runic Tablet at an enchanting table with the *Awakening*
-   enchantment (data-driven, `data/glyphwright/enchantment/awakening.json`, only fits `#glyphwright:awakenable`).
-   The tablet transforms in your inventory. Costs XP per block.
-3. **Arcane Engine**: rune-logic built into a machine. Holds FE (any charger works via the
+1. **Dormant Glyph**: a carved stone slab. Cheap vanilla recipe. Small edits, costs hunger.
+2. **Kindled Glyph**: enchant the Dormant Glyph at an enchanting table with the *Kindling*
+   enchantment (data-driven, `data/glyphwright/enchantment/kindling.json`, only fits `#glyphwright:kindleable`).
+   The glyph transforms in your inventory. Costs XP per block.
+3. **Empowered Glyph**: rune-logic built into a machine. Holds FE (any charger works via the
    NeoForge energy capability). Accepts **upgrade modules**, each with its own recipe.
-4. **Creative Codex**: no cost, generates blocks, everything unlocked.
+4. **Ascended Glyph**: no cost, generates blocks, everything unlocked.
 
 Survival tiers **always** consume real blocks. Hunger / XP / FE is an extra cost.
 
@@ -33,7 +33,7 @@ intent → plan (List<Placement>) → price check (BlockSource + CostPolicy)
 
 1. **Ghost blocks**: translucent block rendering instead of outlines; red tint where you lack blocks.
 2. **More shapes**: wall, floor, box, circle. Scroll / radial menu to switch.
-3. **Upgrade modules** for the Arcane Engine: radius, array, mirror, mask, schematic, storage link.
+3. **Upgrade modules** for the Empowered Glyph: radius, array, mirror, mask, schematic, storage link.
 4. **Brushes**: sphere, smooth, flatten, paint surface.
 5. **Copy / paste / array** with rotate and mirror.
 6. **Schematic import**: `.nbt`, `.schem`, then `.litematic`; server-side size caps and NBT sanitizer.

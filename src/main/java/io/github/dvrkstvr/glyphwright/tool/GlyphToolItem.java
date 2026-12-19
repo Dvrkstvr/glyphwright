@@ -272,7 +272,7 @@ public class GlyphToolItem extends Item {
         }
         tooltip.add(Component.translatable("tooltip.glyphwright.max_blocks", tier.maxBlocks())
                 .withStyle(ChatFormatting.DARK_GRAY));
-        if (tier == ToolTier.ARCANE) {
+        if (tier == ToolTier.EMPOWERED) {
             tooltip.add(Component.translatable("tooltip.glyphwright.energy", EnergyCost.stored(stack))
                     .withStyle(ChatFormatting.AQUA));
         }

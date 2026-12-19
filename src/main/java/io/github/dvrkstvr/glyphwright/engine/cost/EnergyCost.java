@@ -8,7 +8,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
-/** Arcane Engine: pure Forge Energy, stored on the tool itself. */
+/** Empowered Glyph: pure Forge Energy, stored on the tool itself. */
 public final class EnergyCost implements CostPolicy {
     public static final EnergyCost INSTANCE = new EnergyCost();
 
@@ -16,7 +16,7 @@ public final class EnergyCost implements CostPolicy {
 
     @Override
     public @Nullable Component check(ServerPlayer player, ItemStack tool, int blocks) {
-        long needed = (long) blocks * GlyphwrightConfig.ARCANE_FE_PER_BLOCK.get();
+        long needed = (long) blocks * GlyphwrightConfig.EMPOWERED_FE_PER_BLOCK.get();
         return stored(tool) < needed
                 ? Component.translatable("message.glyphwright.not_enough_energy", needed)
                 : null;
@@ -24,7 +24,7 @@ public final class EnergyCost implements CostPolicy {
 
     @Override
     public boolean chargeOne(ServerPlayer player, ItemStack tool) {
-        int cost = GlyphwrightConfig.ARCANE_FE_PER_BLOCK.get();
+        int cost = GlyphwrightConfig.EMPOWERED_FE_PER_BLOCK.get();
         int stored = stored(tool);
         if (stored < cost) return false;
         tool.set(ModDataComponents.ENERGY.get(), stored - cost);

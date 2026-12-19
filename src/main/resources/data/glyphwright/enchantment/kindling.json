@@ -1,7 +1,7 @@
 {
-  "description": { "translate": "enchantment.glyphwright.awakening" },
-  "supported_items": "#glyphwright:awakenable",
-  "primary_items": "#glyphwright:awakenable",
+  "description": { "translate": "enchantment.glyphwright.kindling" },
+  "supported_items": "#glyphwright:kindleable",
+  "primary_items": "#glyphwright:kindleable",
   "weight": 10,
   "max_level": 1,
   "min_cost": { "base": 1, "per_level_above_first": 0 },

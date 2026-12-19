@@ -17,8 +17,8 @@ import net.neoforged.neoforge.common.NeoForge;
 import org.slf4j.Logger;
 
 /**
- * Glyphwright: a survival-friendly building tool that starts as a runic stone tablet
- * and grows into an arcane engine.
+ * Glyphwright: a survival-friendly building tool that starts as a dormant stone glyph
+ * and is kindled, empowered and ascended as you progress.
  */
 @Mod(Glyphwright.MOD_ID)
 public final class Glyphwright {

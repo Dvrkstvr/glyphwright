@@ -22,29 +22,29 @@ public final class GlyphwrightConfig {
             .comment("Largest brush radius players can pick (the tier's block limit still applies).")
             .defineInRange("brushes.maxRadius", 8, 1, 32);
 
-    public static final ModConfigSpec.IntValue RUNIC_MAX_BLOCKS = BUILDER
-            .comment("Most blocks a Runic Tablet can place in one action.")
-            .defineInRange("tiers.runic.maxBlocks", 16, 1, 1_000_000);
-    public static final ModConfigSpec.DoubleValue RUNIC_EXHAUSTION_PER_BLOCK = BUILDER
-            .comment("Food exhaustion per block placed by the Runic Tablet (4.0 = one hunger point).")
-            .defineInRange("tiers.runic.exhaustionPerBlock", 0.5, 0.0, 40.0);
+    public static final ModConfigSpec.IntValue DORMANT_MAX_BLOCKS = BUILDER
+            .comment("Most blocks a Dormant Glyph can place in one action.")
+            .defineInRange("tiers.dormant.maxBlocks", 16, 1, 1_000_000);
+    public static final ModConfigSpec.DoubleValue DORMANT_EXHAUSTION_PER_BLOCK = BUILDER
+            .comment("Food exhaustion per block placed by the Dormant Glyph (4.0 = one hunger point).")
+            .defineInRange("tiers.dormant.exhaustionPerBlock", 0.5, 0.0, 40.0);
 
-    public static final ModConfigSpec.IntValue AWAKENED_MAX_BLOCKS = BUILDER
-            .defineInRange("tiers.awakened.maxBlocks", 64, 1, 1_000_000);
-    public static final ModConfigSpec.IntValue AWAKENED_XP_PER_BLOCK = BUILDER
-            .comment("Experience points (not levels) per block placed by the Awakened Tablet.")
-            .defineInRange("tiers.awakened.xpPerBlock", 1, 0, 1000);
+    public static final ModConfigSpec.IntValue KINDLED_MAX_BLOCKS = BUILDER
+            .defineInRange("tiers.kindled.maxBlocks", 64, 1, 1_000_000);
+    public static final ModConfigSpec.IntValue KINDLED_XP_PER_BLOCK = BUILDER
+            .comment("Experience points (not levels) per block placed by the Kindled Glyph.")
+            .defineInRange("tiers.kindled.xpPerBlock", 1, 0, 1000);
 
-    public static final ModConfigSpec.IntValue ARCANE_MAX_BLOCKS = BUILDER
-            .defineInRange("tiers.arcane.maxBlocks", 256, 1, 1_000_000);
-    public static final ModConfigSpec.IntValue ARCANE_FE_PER_BLOCK = BUILDER
-            .comment("Forge Energy per block placed by the Arcane Engine.")
-            .defineInRange("tiers.arcane.fePerBlock", 200, 0, 1_000_000);
-    public static final ModConfigSpec.IntValue ARCANE_CAPACITY = BUILDER
-            .defineInRange("tiers.arcane.capacity", 1_000_000, 1, Integer.MAX_VALUE);
+    public static final ModConfigSpec.IntValue EMPOWERED_MAX_BLOCKS = BUILDER
+            .defineInRange("tiers.empowered.maxBlocks", 256, 1, 1_000_000);
+    public static final ModConfigSpec.IntValue EMPOWERED_FE_PER_BLOCK = BUILDER
+            .comment("Forge Energy per block placed by the Empowered Glyph.")
+            .defineInRange("tiers.empowered.fePerBlock", 200, 0, 1_000_000);
+    public static final ModConfigSpec.IntValue EMPOWERED_CAPACITY = BUILDER
+            .defineInRange("tiers.empowered.capacity", 1_000_000, 1, Integer.MAX_VALUE);
 
-    public static final ModConfigSpec.IntValue CREATIVE_MAX_BLOCKS = BUILDER
-            .defineInRange("tiers.creative.maxBlocks", 32_768, 1, 10_000_000);
+    public static final ModConfigSpec.IntValue ASCENDED_MAX_BLOCKS = BUILDER
+            .defineInRange("tiers.ascended.maxBlocks", 32_768, 1, 10_000_000);
 
     public static final ModConfigSpec SPEC = BUILDER.build();
 

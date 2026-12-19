@@ -19,14 +19,14 @@ import net.minecraft.world.item.Tiers;
  * where blocks come from, and how much one action may do.
  */
 public enum ToolTier {
-    RUNIC(GlyphwrightConfig.RUNIC_MAX_BLOCKS::get, HungerCost.INSTANCE, PlayerInventorySource.INSTANCE,
+    DORMANT(GlyphwrightConfig.DORMANT_MAX_BLOCKS::get, HungerCost.INSTANCE, PlayerInventorySource.INSTANCE,
             new EditRules(Tiers.STONE, EditRules.Drops.WORLD)),
-    AWAKENED(GlyphwrightConfig.AWAKENED_MAX_BLOCKS::get, XpCost.INSTANCE, PlayerInventorySource.INSTANCE,
+    KINDLED(GlyphwrightConfig.KINDLED_MAX_BLOCKS::get, XpCost.INSTANCE, PlayerInventorySource.INSTANCE,
             new EditRules(Tiers.IRON, EditRules.Drops.INVENTORY)),
     // TODO: send drops to a linked AE2 / Refined Storage terminal once the link module exists.
-    ARCANE(GlyphwrightConfig.ARCANE_MAX_BLOCKS::get, EnergyCost.INSTANCE, PlayerInventorySource.INSTANCE,
+    EMPOWERED(GlyphwrightConfig.EMPOWERED_MAX_BLOCKS::get, EnergyCost.INSTANCE, PlayerInventorySource.INSTANCE,
             new EditRules(Tiers.NETHERITE, EditRules.Drops.INVENTORY)),
-    CREATIVE(GlyphwrightConfig.CREATIVE_MAX_BLOCKS::get, FreeCost.INSTANCE, CreativeSource.INSTANCE,
+    ASCENDED(GlyphwrightConfig.ASCENDED_MAX_BLOCKS::get, FreeCost.INSTANCE, CreativeSource.INSTANCE,
             new EditRules(Tiers.NETHERITE, EditRules.Drops.NONE));
 
     private final IntSupplier maxBlocks;

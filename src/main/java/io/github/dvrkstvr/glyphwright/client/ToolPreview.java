@@ -92,7 +92,7 @@ public record ToolPreview(GlyphToolItem tool, ItemStack held, ShapeMode shape, @
         int affordable;
         if (block == null) {
             affordable = 0;
-        } else if (player.getAbilities().instabuild || tool.tier() == ToolTier.CREATIVE) {
+        } else if (player.getAbilities().instabuild || tool.tier() == ToolTier.ASCENDED) {
             affordable = Integer.MAX_VALUE;
         } else {
             affordable = PlayerInventorySource.countUsable(player, block);

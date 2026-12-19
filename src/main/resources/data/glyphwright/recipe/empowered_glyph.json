@@ -10,7 +10,7 @@
     "I": { "item": "minecraft:iron_ingot" },
     "R": { "item": "minecraft:redstone_block" },
     "G": { "item": "minecraft:gold_ingot" },
-    "A": { "item": "glyphwright:awakened_tablet" }
+    "A": { "item": "glyphwright:kindled_glyph" }
   },
-  "result": { "id": "glyphwright:arcane_engine", "count": 1 }
+  "result": { "id": "glyphwright:empowered_glyph", "count": 1 }
 }
