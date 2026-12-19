@@ -1,12 +1,12 @@
 name = "Glyphwright"
 author = "Dvrkstvr"
-version = "0.1.1"
+version = "0.2.0"
 pack-format = "packwiz:1.1.0"
 
 [index]
 file = "index.toml"
 hash-format = "sha256"
-hash = "7c4dd08b418957b724f44b9b946899047b805a9f4455cd9ca47c1036e3b0aa1d"
+hash = "9b1aeae548d6856e0a54dcc4fe21d7f42318f3bbc8e3c4c183ea6d8b684fc44f"
 
 [versions]
 minecraft = "1.21.1"
