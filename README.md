@@ -52,35 +52,27 @@ Pushing a `v*` tag by hand works too.
 
 ## Playing with auto-updates
 
-Your game needs Glyphwright installed (it adds items and rendering), but a launcher pre-launch command can
-keep it up to date: every time you press Play, it checks the latest release and swaps in the new jar.
-If it fails (offline, GitHub down), the game still starts.
+Your game needs Glyphwright installed (it adds items and rendering), but your launcher can keep it up to date
+with [packwiz-installer](https://packwiz.infra.link/tutorials/installing/packwiz-installer/): every time you
+press Play, it checks this repo's [`pack/pack.toml`](pack/pack.toml), downloads the newest Glyphwright jar,
+verifies its checksum, and replaces the old one. It only touches Glyphwright, never your other mods.
 
 ### Prism Launcher (recommended) or MultiMC
 
 1. Install **All the Mods 10** (Add Instance → CurseForge), same version as the server.
-2. Right-click the instance → Edit → Settings → **Custom commands** → enable, and set **Pre-launch command** to:
+2. Download [`packwiz-installer-bootstrap.jar`](https://github.com/packwiz/packwiz-installer-bootstrap/releases/latest)
+   and put it in the instance's `minecraft` folder (right-click the instance → Folder → open `minecraft`).
+3. Right-click the instance → Edit → Settings → **Custom commands** → enable, and set **Pre-launch command** to:
 
    ```
-   powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://raw.githubusercontent.com/Dvrkstvr/glyphwright/main/tools/update-glyphwright.ps1 | iex"
+   "$INST_JAVA" -jar packwiz-installer-bootstrap.jar https://raw.githubusercontent.com/Dvrkstvr/glyphwright/main/pack/pack.toml
    ```
 
-3. Press Play.
+4. Press Play. The first launch also downloads packwiz-installer itself.
 
-### ATLauncher and Modrinth App
+### Other launchers
 
-Both have per-instance launch commands (ATLauncher: instance Settings → Commands → Pre-launch command;
-Modrinth App: instance Settings → Launch hooks → Pre-launch). They don't tell the script where the instance is,
-so pass your instance's `mods` folder (replace the path):
-
-```
-powershell -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((irm https://raw.githubusercontent.com/Dvrkstvr/glyphwright/main/tools/update-glyphwright.ps1))) 'C:\path\to\instance\mods'"
-```
-
-### CurseForge app
-
-No pre-launch commands. Download the jar from [Releases](https://github.com/Dvrkstvr/glyphwright/releases)
-and drop it into the instance's `mods` folder by hand.
-
-> The command downloads and runs `tools/update-glyphwright.ps1` from this repository's `main` branch on each launch.
-> Windows only for now.
+ATLauncher and the Modrinth App have pre-launch commands too, but they don't provide `$INST_JAVA` and may run
+the command from a different folder, so this setup is untested there. The CurseForge app has no pre-launch
+commands: download the jar from [Releases](https://github.com/Dvrkstvr/glyphwright/releases) and drop it into
+the instance's `mods` folder by hand.
