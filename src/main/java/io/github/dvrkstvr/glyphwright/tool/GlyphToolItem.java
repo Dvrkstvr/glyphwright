@@ -77,6 +77,10 @@ public class GlyphToolItem extends Item {
         ItemStack tool = ctx.getItemInHand();
         ShapeMode mode = shape(tool);
         if (mode.isBrush()) return brushUse(sp, tool);
+        if (mode == ShapeMode.MOVE) {
+            sp.displayClientMessage(Component.translatable("message.glyphwright.move_design_only"), true);
+            return InteractionResult.FAIL;
+        }
         BlockPos target = targetFor(ctx.getLevel(), ctx.getClickedPos(), ctx.getClickedFace());
         if (mode == ShapeMode.PASTE || mode == ShapeMode.ARRAY) return pasteUse(sp, tool, target);
         if (mode == ShapeMode.SINGLE) {

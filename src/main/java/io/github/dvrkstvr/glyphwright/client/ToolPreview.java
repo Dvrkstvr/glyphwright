@@ -9,6 +9,7 @@ import io.github.dvrkstvr.glyphwright.engine.Clipboard.PastePlan;
 import io.github.dvrkstvr.glyphwright.engine.EditRules;
 import io.github.dvrkstvr.glyphwright.engine.Placement;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Predicate;
 import net.minecraft.core.Direction;
@@ -167,6 +168,7 @@ public record ToolPreview(GlyphToolItem tool, ItemStack held, ShapeMode shape, @
     }
 
     /** Design mode: aim includes ghosts, everything is free, and new ghosts only go where there's nothing yet. */
+    @SuppressWarnings("unchecked")
     private static ToolPreview designPreview(Minecraft mc, LocalPlayer player, ItemStack held, GlyphToolItem tool,
                                              ShapeMode shape) {
         Level level = mc.level;
@@ -208,6 +210,17 @@ public record ToolPreview(GlyphToolItem tool, ItemStack held, ShapeMode shape, @
                         () -> GlyphToolItem.pastePlan(held, at, facing, max, free));
                 if (paste != null) box = placementBounds(paste, at);
             }
+        } else if (shape == ShapeMode.MOVE) {
+            if (aim != null && aim.ghost()) {
+                BlockPos at = aim.hit().getBlockPos();
+                int cap = Math.min(GlyphwrightConfig.CLIPBOARD_MAX_BLOCKS.get(), GlyphwrightConfig.DESIGN_MAX_PER_ACTION.get());
+                List<BlockPos> group = (List<BlockPos>) cachedDesign(new DesignKey(level, at, null, shape, null, null, null, -2, cap),
+                        () -> DesignMode.structure(ClientBlueprint::get, at, cap + 1));
+                plan = group.size() > cap ? Shapes.Plan.refused(Shapes.Problem.TOO_MANY_BLOCKS)
+                        : new Shapes.Plan(group, List.of(), List.of(), Shapes.Problem.NONE);
+                box = group.isEmpty() ? new BlockPos[] {at, at} : boundsOf(group);
+                end = at;
+            }
         } else if (shape.isTerrain() || state == null) {
             // Terrain brushes don't work on ghosts; without a block there's nothing to show.
         } else if (shape.isBrush()) {
@@ -236,6 +249,16 @@ public record ToolPreview(GlyphToolItem tool, ItemStack held, ShapeMode shape, @
         }
         return new ToolPreview(tool, held, shape, anchor, end, plan, block, Integer.MAX_VALUE, aim != null,
                 box == null ? null : box[0], box == null ? null : box[1], paste, null, state, true, null);
+    }
+
+    private static BlockPos[] boundsOf(List<BlockPos> positions) {
+        int x0 = Integer.MAX_VALUE, y0 = Integer.MAX_VALUE, z0 = Integer.MAX_VALUE;
+        int x1 = Integer.MIN_VALUE, y1 = Integer.MIN_VALUE, z1 = Integer.MIN_VALUE;
+        for (BlockPos p : positions) {
+            x0 = Math.min(x0, p.getX()); y0 = Math.min(y0, p.getY()); z0 = Math.min(z0, p.getZ());
+            x1 = Math.max(x1, p.getX()); y1 = Math.max(y1, p.getY()); z1 = Math.max(z1, p.getZ());
+        }
+        return new BlockPos[] {new BlockPos(x0, y0, z0), new BlockPos(x1, y1, z1)};
     }
 
     private record DesignKey(Level level, BlockPos a, @Nullable BlockPos b, ShapeMode shape, @Nullable Direction facing,

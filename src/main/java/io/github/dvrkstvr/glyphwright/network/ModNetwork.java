@@ -6,7 +6,7 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
 /** All custom packets. Bump the version string whenever a payload's format changes. */
 public final class ModNetwork {
-    private static final String VERSION = "4";
+    private static final String VERSION = "5";
 
     private ModNetwork() {}
 
@@ -18,6 +18,8 @@ public final class ModNetwork {
         registrar.playToServer(DesignActionPayload.TYPE, DesignActionPayload.STREAM_CODEC, DesignActionPayload::handle);
         registrar.playToServer(DesignPickPayload.TYPE, DesignPickPayload.STREAM_CODEC, DesignPickPayload::handle);
         registrar.playToServer(BuildGhostPayload.TYPE, BuildGhostPayload.STREAM_CODEC, BuildGhostPayload::handle);
+        registrar.playToServer(TemplateActionPayload.TYPE, TemplateActionPayload.STREAM_CODEC, TemplateActionPayload::handle);
+        registrar.playToClient(TemplateListPayload.TYPE, TemplateListPayload.STREAM_CODEC, TemplateListPayload::handle);
         registrar.playToClient(BlueprintSyncPayload.TYPE, BlueprintSyncPayload.STREAM_CODEC, BlueprintSyncPayload::handle);
         registrar.playToClient(DesignStatusPayload.TYPE, DesignStatusPayload.STREAM_CODEC, DesignStatusPayload::handle);
     }

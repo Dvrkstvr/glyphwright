@@ -6,6 +6,7 @@ import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import io.github.dvrkstvr.glyphwright.GlyphwrightConfig;
 import io.github.dvrkstvr.glyphwright.engine.Clipboard;
+import io.github.dvrkstvr.glyphwright.engine.PasteSettings;
 import io.github.dvrkstvr.glyphwright.engine.Placement;
 import io.github.dvrkstvr.glyphwright.engine.ShapeMode;
 import io.github.dvrkstvr.glyphwright.engine.Shapes;
@@ -432,6 +433,10 @@ public final class DesignMode {
             copy(sp, tool, bp, pos);
             return;
         }
+        if (mode == ShapeMode.MOVE) {
+            pickUp(sp, tool, bp, pos, onGhost);
+            return;
+        }
         if (mode == ShapeMode.PASTE || mode == ShapeMode.ARRAY) {
             Clipboard.PastePlan plan = GlyphToolItem.pastePlan(tool, target, sp.getDirection(), max, free);
             if (plan == null) {
@@ -522,6 +527,57 @@ public final class DesignMode {
         sp.displayClientMessage(why.copy().withStyle(ChatFormatting.RED), true);
         sp.playNotifySound(SoundEvents.NOTE_BLOCK_BASS.value(), SoundSource.PLAYERS, 0.5f, 0.6f);
         return true;
+    }
+
+    /**
+     * Move: take the ghost structure you clicked (every ghost joined to it) off the blueprint and into
+     * the clipboard, then switch to Paste so it follows your aim; turn and mirror it, click to put it down.
+     */
+    private static void pickUp(ServerPlayer sp, ItemStack tool, Blueprint bp, BlockPos pos, boolean onGhost) {
+        if (!onGhost) {
+            sp.displayClientMessage(Component.translatable("message.glyphwright.move_aim"), true);
+            return;
+        }
+        int cap = Math.min(GlyphwrightConfig.CLIPBOARD_MAX_BLOCKS.get(), GlyphwrightConfig.DESIGN_MAX_PER_ACTION.get());
+        List<BlockPos> group = structure(bp::get, pos, cap + 1);
+        if (group.size() > cap) {
+            sp.displayClientMessage(Component.translatable("message.glyphwright.copy_too_big", cap).withStyle(ChatFormatting.RED), true);
+            return;
+        }
+        Map<BlockPos, BlockState> blocks = new LinkedHashMap<>();
+        Map<BlockPos, BlockState> removal = new LinkedHashMap<>();
+        for (BlockPos p : group) {
+            blocks.put(p, bp.get(p));
+            removal.put(p, null);
+        }
+        tool.set(ModDataComponents.CLIPBOARD.get(), Clipboard.of(blocks, pos));
+        PasteSettings settings = GlyphToolItem.pasteSettings(tool);
+        tool.set(ModDataComponents.PASTE.get(), new PasteSettings(0, false, settings.count()));
+        tool.set(ModDataComponents.SHAPE.get(), ShapeMode.PASTE);
+        edit(sp, removal, true);
+        sp.playNotifySound(SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 0.7f, 0.9f);
+        sp.displayClientMessage(Component.translatable("message.glyphwright.move_picked", group.size()), true);
+    }
+
+    /** Ghosts joined to {@code start} by a face, edge or corner (built or not), at most {@code max}. */
+    public static List<BlockPos> structure(java.util.function.Function<BlockPos, BlockState> ghosts, BlockPos start, int max) {
+        List<BlockPos> out = new ArrayList<>();
+        if (ghosts.apply(start) == null) return out;
+        java.util.Set<BlockPos> seen = new java.util.HashSet<>();
+        Deque<BlockPos> queue = new ArrayDeque<>();
+        queue.add(start);
+        seen.add(start);
+        while (!queue.isEmpty() && out.size() < max) {
+            BlockPos p = queue.poll();
+            out.add(p);
+            for (int dx = -1; dx <= 1; dx++) for (int dy = -1; dy <= 1; dy++) for (int dz = -1; dz <= 1; dz++) {
+                BlockPos n = p.offset(dx, dy, dz);
+                if (seen.contains(n) || ghosts.apply(n) == null) continue;
+                seen.add(n);
+                queue.add(n);
+            }
+        }
+        return out;
     }
 
     /** Copy in Design mode reads ghosts too, so designs can be copied and arranged. */

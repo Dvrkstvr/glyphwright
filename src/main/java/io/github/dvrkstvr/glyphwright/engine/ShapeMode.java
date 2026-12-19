@@ -38,7 +38,9 @@ public enum ShapeMode implements StringRepresentable {
     /** Click a block to paste the clipboard there, turned and mirrored as set. */
     PASTE,
     /** Like paste, but several copies in a row in the direction you face. */
-    ARRAY;
+    ARRAY,
+    /** Design mode: pick up a ghost structure (everything joined to the ghost you click) to place it elsewhere. */
+    MOVE;
 
     private static final ShapeMode[] VALUES = values();
 

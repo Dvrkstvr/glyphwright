@@ -118,6 +118,7 @@ public record Clipboard(List<BlockState> palette, List<Integer> data) {
         if (block instanceof AbstractCauldronBlock && block != Blocks.CAULDRON) return null;
         if (block instanceof MultifaceBlock || block instanceof VineBlock) return null;
         if (block instanceof GameMasterBlock) return null; // command, structure and jigsaw blocks
+        if (block == Blocks.STRUCTURE_VOID || block == Blocks.BARRIER || block == Blocks.LIGHT) return null;
         if (state.hasProperty(BlockStateProperties.WATERLOGGED)) state = state.setValue(BlockStateProperties.WATERLOGGED, false);
         if (!state.getFluidState().isEmpty()) return null;
         BlockState clean = block.defaultBlockState();
@@ -156,6 +157,26 @@ public record Clipboard(List<BlockState> palette, List<Integer> data) {
             data.add(p.getX() - a.getX());
             data.add(p.getY() - a.getY());
             data.add(p.getZ() - a.getZ());
+            data.add(id);
+        }
+        return new Clipboard(palette, data);
+    }
+
+    /** A clipboard of the given blocks, relative to {@code origin}. States are cleaned like a copy. */
+    public static Clipboard of(Map<BlockPos, BlockState> blocks, BlockPos origin) {
+        List<BlockState> palette = new ArrayList<>();
+        Map<BlockState, Integer> index = new HashMap<>();
+        List<Integer> data = new ArrayList<>(blocks.size() * 4);
+        for (Map.Entry<BlockPos, BlockState> e : blocks.entrySet()) {
+            BlockState state = sanitize(e.getValue());
+            if (state == null) continue;
+            int id = index.computeIfAbsent(state, s -> {
+                palette.add(s);
+                return palette.size() - 1;
+            });
+            data.add(e.getKey().getX() - origin.getX());
+            data.add(e.getKey().getY() - origin.getY());
+            data.add(e.getKey().getZ() - origin.getZ());
             data.add(id);
         }
         return new Clipboard(palette, data);

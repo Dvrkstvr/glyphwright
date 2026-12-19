@@ -92,7 +92,9 @@ public final class ToolHintOverlay {
 
         // What the next right-click does.
         Shapes.Plan plan = p.plan();
-        if (plan == null && (p.shape().isBrush() || p.shape() == ShapeMode.SINGLE)) {
+        if (p.shape() == ShapeMode.MOVE) {
+            out.add(Component.translatable("hud.glyphwright.move_design_only").withStyle(ChatFormatting.GRAY));
+        } else if (plan == null && (p.shape().isBrush() || p.shape() == ShapeMode.SINGLE)) {
             out.add(Component.translatable(p.shape().isBrush() ? "hud.glyphwright.out_of_range" : "hud.glyphwright.aim")
                     .withStyle(ChatFormatting.GRAY));
         } else if (plan == null) {
@@ -124,7 +126,8 @@ public final class ToolHintOverlay {
         }
         out.add(Component.translatable(p.anchor() == null ? "hud.glyphwright.sneak_undo" : "hud.glyphwright.sneak_clear")
                 .withStyle(ChatFormatting.GRAY));
-        out.add(Component.translatable("hud.glyphwright.design_key", ModKeys.DESIGN.getTranslatedKeyMessage())
+        out.add(Component.translatable("hud.glyphwright.design_key", ModKeys.DESIGN.getTranslatedKeyMessage(),
+                ModKeys.BOARD.getTranslatedKeyMessage())
                 .withStyle(ChatFormatting.DARK_AQUA));
         return out;
     }
@@ -180,7 +183,8 @@ public final class ToolHintOverlay {
         }
         out.add(Component.translatable(p.anchor() == null ? "hud.glyphwright.sneak_undo" : "hud.glyphwright.sneak_clear")
                 .withStyle(ChatFormatting.GRAY));
-        out.add(Component.translatable("hud.glyphwright.design_key", ModKeys.DESIGN.getTranslatedKeyMessage())
+        out.add(Component.translatable("hud.glyphwright.design_key", ModKeys.DESIGN.getTranslatedKeyMessage(),
+                ModKeys.BOARD.getTranslatedKeyMessage())
                 .withStyle(ChatFormatting.DARK_AQUA));
         return out;
     }
@@ -195,7 +199,7 @@ public final class ToolHintOverlay {
                 : shape.displayName();
         MutableComponent head = Component.translatable("hud.glyphwright.design").withStyle(ChatFormatting.AQUA)
                 .append(sep).append(shapePart.copy().withStyle(ChatFormatting.GOLD));
-        if (!shape.isClipboard()) {
+        if (!shape.isClipboard() && shape != ShapeMode.MOVE) {
             head.append(sep).append(p.block() == null
                     ? Component.translatable("hud.glyphwright.no_block").withStyle(ChatFormatting.GRAY)
                     : p.block().getDescription().copy().withStyle(ChatFormatting.WHITE));
@@ -229,6 +233,11 @@ public final class ToolHintOverlay {
             if (p.paste() == null) return Component.translatable("hud.glyphwright.aim").withStyle(ChatFormatting.GRAY);
             if (p.paste().refused()) return Component.translatable("hud.glyphwright.design_too_many").withStyle(ChatFormatting.RED);
             return ghosts(p.paste().placements().size());
+        }
+        if (shape == ShapeMode.MOVE) {
+            if (p.plan() == null) return Component.translatable("hud.glyphwright.move_aim").withStyle(ChatFormatting.GRAY);
+            if (p.plan().refused()) return Component.translatable("hud.glyphwright.design_too_many").withStyle(ChatFormatting.RED);
+            return Component.translatable("hud.glyphwright.move_pick", p.plan().positions().size()).withStyle(ChatFormatting.GOLD);
         }
         if (p.block() == null) {
             return Component.translatable("hud.glyphwright.design_need_block", ModKeys.PICKER.getTranslatedKeyMessage())

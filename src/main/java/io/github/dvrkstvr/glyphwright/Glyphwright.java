@@ -2,6 +2,7 @@
 package io.github.dvrkstvr.glyphwright;
 
 import com.mojang.logging.LogUtils;
+import io.github.dvrkstvr.glyphwright.blueprint.Board;
 import io.github.dvrkstvr.glyphwright.blueprint.DesignMode;
 import io.github.dvrkstvr.glyphwright.engine.BuildEngine;
 import io.github.dvrkstvr.glyphwright.network.ModNetwork;
@@ -40,6 +41,7 @@ public final class Glyphwright {
 
         BuildEngine.registerEvents(NeoForge.EVENT_BUS);
         DesignMode.registerEvents(NeoForge.EVENT_BUS);
+        Board.registerEvents(NeoForge.EVENT_BUS);
     }
 
     public static ResourceLocation id(String path) {

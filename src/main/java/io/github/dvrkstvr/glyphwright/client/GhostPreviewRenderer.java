@@ -61,6 +61,10 @@ public final class GhostPreviewRenderer {
             renderBuild(mc, event, preview.build());
             return;
         }
+        if (preview.design() && preview.shape() == ShapeMode.MOVE) {
+            if (preview.plan() != null) renderMove(mc, event, preview);
+            return;
+        }
         if (preview.paste() != null || (preview.shape() == ShapeMode.COPY && preview.boxMin() != null)) {
             renderClipboard(mc, event, preview);
             return;
@@ -189,6 +193,29 @@ public final class GhostPreviewRenderer {
         for (Placement p : build.placements()) {
             if (n++ >= MAX_OUTLINED_GHOSTS * 2) break;
             LevelRenderer.renderLineBox(pose, lines, new AABB(p.pos()).inflate(0.006), 0.4f, 1f, 0.55f, 0.85f);
+        }
+        pose.popPose();
+        buffers.endBatch(RenderType.lines());
+    }
+
+    /** Move: outline the ghost structure a click would pick up (gold), or its bounds in red if it's too big. */
+    private static void renderMove(Minecraft mc, RenderLevelStageEvent event, ToolPreview preview) {
+        Vec3 cam = event.getCamera().getPosition();
+        AABB box = AABB.encapsulatingFullBlocks(preview.boxMin(), preview.boxMax()).inflate(0.006);
+        if (preview.plan().refused()) {
+            renderTooBig(mc, event.getPoseStack(), cam, box);
+            return;
+        }
+        PoseStack pose = event.getPoseStack();
+        MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
+        pose.pushPose();
+        pose.translate(-cam.x, -cam.y, -cam.z);
+        VertexConsumer lines = buffers.getBuffer(RenderType.lines());
+        LevelRenderer.renderLineBox(pose, lines, box, 1f, 0.8f, 0.2f, 1f);
+        int n = 0;
+        for (BlockPos p : preview.plan().positions()) {
+            if (n++ >= MAX_OUTLINED_GHOSTS * 4) break;
+            LevelRenderer.renderLineBox(pose, lines, new AABB(p).inflate(0.004), 1f, 0.85f, 0.3f, 0.6f);
         }
         pose.popPose();
         buffers.endBatch(RenderType.lines());

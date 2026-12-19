@@ -41,6 +41,9 @@ public final class ModKeys {
     public static final KeyMapping DESIGN_UNDO = new KeyMapping("key.glyphwright.design_undo",
             KeyConflictContext.IN_GAME, KeyModifier.CONTROL, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_Z, CATEGORY);
 
+    public static final KeyMapping BOARD = new KeyMapping("key.glyphwright.board",
+            KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_U, CATEGORY);
+
     private ModKeys() {}
 
     @EventBusSubscriber(modid = Glyphwright.MOD_ID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
@@ -55,6 +58,7 @@ public final class ModKeys {
             event.register(DESIGN);
             event.register(PICKER);
             event.register(DESIGN_UNDO);
+            event.register(BOARD);
         }
     }
 
@@ -83,6 +87,9 @@ public final class ModKeys {
             }
             while (PICKER.consumeClick()) {
                 if (holding && mc.screen == null) mc.setScreen(new BlockPickerScreen(mc.player.getMainHandItem()));
+            }
+            while (BOARD.consumeClick()) {
+                if (holding && mc.screen == null) mc.setScreen(new BoardScreen());
             }
             while (DESIGN_UNDO.consumeClick()) {
                 if (holding && ClientBlueprint.designActive()) {
