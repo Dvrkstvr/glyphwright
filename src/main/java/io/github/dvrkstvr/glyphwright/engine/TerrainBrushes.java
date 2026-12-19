@@ -175,6 +175,13 @@ public final class TerrainBrushes {
                 int surf = soil(e.level, x, z, minY, maxY);
                 if (surf == Integer.MIN_VALUE) continue;
                 if (lower) {
+                    // Trees standing on the dug ground go too, so nothing is left floating.
+                    for (int y = maxY; y > surf; y--) {
+                        BlockPos p = new BlockPos(x, y, z);
+                        BlockState s = e.level.getBlockState(p);
+                        if ((s.is(net.minecraft.tags.BlockTags.LEAVES) || s.is(net.minecraft.tags.BlockTags.LOGS))
+                                && rules.canBreak(e.level, p, s)) e.remove(p);
+                    }
                     int floor = surf - h;
                     for (int y = surf; y > floor; y--) {
                         BlockPos p = new BlockPos(x, y, z);
@@ -187,7 +194,7 @@ public final class TerrainBrushes {
                     // Re-grass the new floor, so a dug valley looks grown rather than cut.
                     BlockPos p = new BlockPos(x, floor, z);
                     BlockState below = e.level.getBlockState(p);
-                    if (layers.top != null && below != layers.top && (below == layers.sub || below == layers.deep)
+                    if (layers.top != null && below != layers.top && below == layers.sub && layers.sub != layers.deep
                             && rules.canBreak(e.level, p, below)) {
                         e.replace(p, layers.top);
                     }
@@ -233,7 +240,8 @@ public final class TerrainBrushes {
                     }
                 }
             }
-            if (override != null) top = natural(override);
+            // An off-hand top layer must be a full block: no slab, torch or chest hills.
+            if (override != null && override.isCollisionShapeFullBlock(level, hit)) top = natural(override);
             if (sub == null) sub = top;
             if (deep == null) deep = sub;
             // Survival pays with real blocks: use the next layer down when a layer isn't carried.

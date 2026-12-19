@@ -359,7 +359,7 @@ public record ToolPreview(GlyphToolItem tool, ItemStack held, ShapeMode shape, @
     }
 
     private record PlanKey(Level level, BlockPos anchor, BlockPos end, ShapeMode shape, int radius, int max,
-                           @Nullable BlockItem block, EditRules rules, long tick) {}
+                           @Nullable BlockItem block, EditRules rules, long tick, boolean lower, int inventory) {}
 
     private static PlanKey lastKey;
     private static Shapes.Plan lastPlan;
@@ -372,7 +372,7 @@ public record ToolPreview(GlyphToolItem tool, ItemStack held, ShapeMode shape, @
                                           int radius, @Nullable BlockItem block, EditRules rules) {
         ShapeMode shape = GlyphToolItem.shape(held);
         PlanKey key = new PlanKey(level, anchor, end, shape, radius, tool.tier().maxBlocks(), block, rules,
-                level.getGameTime() / 5);
+                level.getGameTime() / 5, GlyphToolItem.terrainLower(held), Minecraft.getInstance().player.getInventory().getTimesChanged());
         if (!key.equals(lastKey)) {
             lastPlan = shape.isBrush() ? tool.brushPlan(level, Minecraft.getInstance().player, held, anchor, block, rules) : tool.plan(level, held, anchor, end);
             lastKey = key;

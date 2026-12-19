@@ -246,7 +246,7 @@ public final class GhostPreviewRenderer {
         else renderGhostModels(mc, pose, buffers, state, ghosts, 1f, 1f, 1f, GHOST_ALPHA, scale);
     }
 
-    /** Draw {@code state}'s model at each position, tinted and see-through. Shared with the blueprint renderer. */
+    /** Groups spots by their layer block, so each block's model is drawn in one pass. */
     private static java.util.Map<BlockState, List<BlockPos>> byState(List<BlockPos> spots, java.util.Map<BlockPos, BlockState> layers) {
         java.util.Map<BlockState, List<BlockPos>> out = new java.util.LinkedHashMap<>();
         for (BlockPos p : spots) {
@@ -256,6 +256,7 @@ public final class GhostPreviewRenderer {
         return out;
     }
 
+    /** Draw {@code state}'s model at each position, tinted and see-through. Shared with the blueprint renderer. */
     static void renderGhostModels(Minecraft mc, PoseStack pose, MultiBufferSource.BufferSource buffers,
                                   BlockState state, List<BlockPos> ghosts, float tr, float tg, float tb, float alpha,
                                   float scale) {
