@@ -45,7 +45,8 @@ public final class ModKeys {
         @SubscribeEvent
         public static void onClientTick(ClientTickEvent.Post event) {
             Minecraft mc = Minecraft.getInstance();
-            boolean holdingTool = mc.player != null && mc.player.getMainHandItem().getItem() instanceof GlyphToolItem;
+            boolean holdingTool = mc.player != null && mc.player.getMainHandItem().getItem() instanceof GlyphToolItem
+                    && GlyphToolItem.shape(mc.player.getMainHandItem()).isBrush();
             while (RADIUS_UP.consumeClick()) {
                 if (holdingTool) PacketDistributor.sendToServer(new SetRadiusPayload(1));
             }

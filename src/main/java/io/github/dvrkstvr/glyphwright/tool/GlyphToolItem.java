@@ -20,6 +20,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.InteractionResultHolder;
@@ -86,7 +87,7 @@ public class GlyphToolItem extends Item {
         ItemStack stack = player.getItemInHand(hand);
         if (!player.isShiftKeyDown()) {
             // Brushes reach past normal block reach, so a click "in the air" can still paint far away.
-            if (!shape(stack).isBrush()) return InteractionResultHolder.pass(stack);
+            if (!shape(stack).isBrush() || hand != InteractionHand.MAIN_HAND) return InteractionResultHolder.pass(stack);
             if (!(player instanceof ServerPlayer sp)) return InteractionResultHolder.success(stack);
             return new InteractionResultHolder<>(brushUse(sp, stack), stack);
         }
@@ -104,7 +105,10 @@ public class GlyphToolItem extends Item {
         }
         BlockPos center = brushCenter(level, hit, shape(tool), radius(tool));
         BlockItem block = paletteBlock(sp, level.getBlockState(hit.getBlockPos()));
-        return submitPlan(sp, tool, brushPlan(level, tool, center), block) ? InteractionResult.CONSUME : InteractionResult.FAIL;
+        if (!submitPlan(sp, tool, brushPlan(level, tool, center), block)) return InteractionResult.FAIL;
+        // Holding right-click re-fires every few ticks; without a pause, balls stack up towards you.
+        sp.getCooldowns().addCooldown(this, BRUSH_COOLDOWN_TICKS);
+        return InteractionResult.CONSUME;
     }
 
     /** Price-check and queue a plan, telling the player why if it's refused. @return true if queued. */
@@ -140,9 +144,21 @@ public class GlyphToolItem extends Item {
                 1, GlyphwrightConfig.BRUSH_MAX_RADIUS.get());
     }
 
-    /** The block the player is looking at within brush range, or null. Same call on client and server. */
+    private static final int BRUSH_COOLDOWN_TICKS = 8;
+
+    /**
+     * The block the player is looking at within brush range, or null. Same call on client and server.
+     * The ray is shortened until every chunk it crosses is loaded, so a click never loads terrain.
+     */
     public static @Nullable BlockHitResult brushHit(Player player, float partialTick) {
-        HitResult hit = player.pick(GlyphwrightConfig.BRUSH_RANGE.get(), partialTick, false);
+        Level level = player.level();
+        Vec3 eye = player.getEyePosition(partialTick);
+        Vec3 look = player.getViewVector(partialTick);
+        double range = GlyphwrightConfig.BRUSH_RANGE.get();
+        while (range > 4 && !level.hasChunksAt(BlockPos.containing(eye), BlockPos.containing(eye.add(look.scale(range))))) {
+            range /= 2;
+        }
+        HitResult hit = player.pick(range, partialTick, false);
         return hit instanceof BlockHitResult block && hit.getType() == HitResult.Type.BLOCK ? block : null;
     }
 

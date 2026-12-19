@@ -30,7 +30,7 @@ public record SetRadiusPayload(int step) implements CustomPacketPayload {
     public static void handle(SetRadiusPayload payload, IPayloadContext ctx) {
         if (!(ctx.player() instanceof ServerPlayer player)) return;
         ItemStack held = player.getMainHandItem();
-        if (!(held.getItem() instanceof GlyphToolItem)) return;
+        if (!(held.getItem() instanceof GlyphToolItem) || !GlyphToolItem.shape(held).isBrush()) return;
         int next = Mth.clamp(GlyphToolItem.radius(held) + Integer.signum(payload.step()),
                 1, GlyphwrightConfig.BRUSH_MAX_RADIUS.get());
         held.set(ModDataComponents.BRUSH_RADIUS.get(), next);

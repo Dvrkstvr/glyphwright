@@ -36,7 +36,7 @@ public final class ModDataComponents {
                     .persistent(Codec.INT)
                     .networkSynchronized(ByteBufCodecs.VAR_INT)
                     .build());
-    public static final int DEFAULT_RADIUS = 2;
+    public static final int DEFAULT_RADIUS = 1;
 
     /** Stored Forge Energy for powered tiers. */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> ENERGY =
