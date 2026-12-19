@@ -30,7 +30,13 @@ public enum ShapeMode implements StringRepresentable {
     /** Terrain brush: level the ground to the height of the block you aim at (cut above, fill below). */
     FLATTEN,
     /** Terrain brush: soften bumps and pits by averaging the ground height around each column. */
-    SMOOTH;
+    SMOOTH,
+    /** Click two corners to copy the blocks between them into the tool's clipboard (free). */
+    COPY,
+    /** Click a block to paste the clipboard there, turned and mirrored as set. */
+    PASTE,
+    /** Like paste, but several copies in a row in the direction you face. */
+    ARRAY;
 
     private static final ShapeMode[] VALUES = values();
 
@@ -51,6 +57,11 @@ public enum ShapeMode implements StringRepresentable {
     /** Brushes act in one click at the spot you aim at (far away too); the rest use a start point. */
     public boolean isBrush() {
         return this == BALL || this == DOME || isTerrain();
+    }
+
+    /** Copy, paste and array work with the clipboard instead of a single block. */
+    public boolean isClipboard() {
+        return this == COPY || this == PASTE || this == ARRAY;
     }
 
     /** Terrain brushes also break or swap existing blocks, not just fill empty space. */

@@ -3,7 +3,10 @@ package io.github.dvrkstvr.glyphwright.client;
 
 import io.github.dvrkstvr.glyphwright.Glyphwright;
 import io.github.dvrkstvr.glyphwright.GlyphwrightClientConfig;
+import io.github.dvrkstvr.glyphwright.engine.Clipboard;
+import io.github.dvrkstvr.glyphwright.engine.PasteSettings;
 import io.github.dvrkstvr.glyphwright.engine.ShapeMode;
+import io.github.dvrkstvr.glyphwright.registry.ModDataComponents;
 import io.github.dvrkstvr.glyphwright.engine.Shapes;
 import io.github.dvrkstvr.glyphwright.tool.GlyphToolItem;
 import java.util.ArrayList;
@@ -14,6 +17,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.util.FormattedCharSequence;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -60,6 +64,7 @@ public final class ToolHintOverlay {
     }
 
     static List<Component> lines(ToolPreview p) {
+        if (p.shape().isClipboard()) return clipboardLines(p);
         List<Component> out = new ArrayList<>();
 
         // Shape and block.
@@ -110,6 +115,60 @@ public final class ToolHintOverlay {
             out.add(Component.translatable("hud.glyphwright.radius_keys",
                     ModKeys.RADIUS_DOWN.getTranslatedKeyMessage(), ModKeys.RADIUS_UP.getTranslatedKeyMessage())
                     .withStyle(ChatFormatting.GRAY));
+        }
+        out.add(Component.translatable(p.anchor() == null ? "hud.glyphwright.sneak_undo" : "hud.glyphwright.sneak_clear")
+                .withStyle(ChatFormatting.GRAY));
+        return out;
+    }
+
+    private static List<Component> clipboardLines(ToolPreview p) {
+        List<Component> out = new ArrayList<>();
+        Clipboard clip = p.held().get(ModDataComponents.CLIPBOARD.get());
+        PasteSettings settings = GlyphToolItem.pasteSettings(p.held());
+
+        // Mode and clipboard / paste settings.
+        MutableComponent head = p.shape().displayName().copy().withStyle(ChatFormatting.GOLD);
+        Component sep = Component.literal(" · ").withStyle(ChatFormatting.DARK_GRAY);
+        if (p.shape() == ShapeMode.COPY) {
+            head.append(sep).append(clip == null
+                    ? Component.translatable("hud.glyphwright.clipboard_empty").withStyle(ChatFormatting.GRAY)
+                    : Component.translatable("hud.glyphwright.clipboard", clip.size()).withStyle(ChatFormatting.WHITE));
+        } else {
+            head.append(sep).append(Component.literal(settings.turns() * 90 + "°").withStyle(ChatFormatting.WHITE));
+            if (settings.mirror()) {
+                head.append(sep).append(Component.translatable("hud.glyphwright.mirrored").withStyle(ChatFormatting.WHITE));
+            }
+            if (p.shape() == ShapeMode.ARRAY) {
+                head.append(sep).append(Component.literal("×" + settings.count()).withStyle(ChatFormatting.WHITE));
+            }
+        }
+        out.add(head);
+
+        // What the next right-click does.
+        if (p.shape() == ShapeMode.COPY) {
+            out.add(Component.translatable(p.anchor() == null ? "hud.glyphwright.copy_first" : "hud.glyphwright.copy_second")
+                    .withStyle(ChatFormatting.AQUA));
+        } else if (clip == null) {
+            out.add(Component.translatable("hud.glyphwright.copy_needed").withStyle(ChatFormatting.GRAY));
+        } else if (p.paste() == null) {
+            out.add(Component.translatable("hud.glyphwright.aim").withStyle(ChatFormatting.GRAY));
+        } else if (p.paste().refused()) {
+            out.add(Component.translatable("hud.glyphwright.too_many", p.tool().tier().maxBlocks()).withStyle(ChatFormatting.RED));
+        } else if (p.shortfall() != null) {
+            out.add(Component.translatable("hud.glyphwright.short", p.shortfall().missing(), p.shortfall().item().getDescription())
+                    .withStyle(ChatFormatting.RED));
+        } else {
+            out.add(Component.translatable("hud.glyphwright.click_paste", p.paste().placements().size())
+                    .withStyle(ChatFormatting.AQUA));
+        }
+
+        // Keys.
+        if (p.shape() != ShapeMode.COPY) {
+            Component down = ModKeys.RADIUS_DOWN.getTranslatedKeyMessage();
+            Component up = ModKeys.RADIUS_UP.getTranslatedKeyMessage();
+            Component mirror = ModKeys.MIRROR.getTranslatedKeyMessage();
+            out.add(Component.translatable(p.shape() == ShapeMode.ARRAY ? "hud.glyphwright.array_keys" : "hud.glyphwright.paste_keys",
+                    down, up, mirror).withStyle(ChatFormatting.GRAY));
         }
         out.add(Component.translatable(p.anchor() == null ? "hud.glyphwright.sneak_undo" : "hud.glyphwright.sneak_clear")
                 .withStyle(ChatFormatting.GRAY));

@@ -3,6 +3,8 @@ package io.github.dvrkstvr.glyphwright.registry;
 
 import com.mojang.serialization.Codec;
 import io.github.dvrkstvr.glyphwright.Glyphwright;
+import io.github.dvrkstvr.glyphwright.engine.Clipboard;
+import io.github.dvrkstvr.glyphwright.engine.PasteSettings;
 import io.github.dvrkstvr.glyphwright.engine.ShapeMode;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponentType;
@@ -37,6 +39,20 @@ public final class ModDataComponents {
                     .networkSynchronized(ByteBufCodecs.VAR_INT)
                     .build());
     public static final int DEFAULT_RADIUS = 1;
+
+    /** Blocks copied with the Copy mode. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Clipboard>> CLIPBOARD =
+            REGISTER.register("clipboard", () -> DataComponentType.<Clipboard>builder()
+                    .persistent(Clipboard.CODEC)
+                    .networkSynchronized(Clipboard.STREAM_CODEC)
+                    .build());
+
+    /** Turn, mirror and array count for pasting. Absent means {@link PasteSettings#DEFAULT}. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<PasteSettings>> PASTE =
+            REGISTER.register("paste", () -> DataComponentType.<PasteSettings>builder()
+                    .persistent(PasteSettings.CODEC)
+                    .networkSynchronized(PasteSettings.STREAM_CODEC)
+                    .build());
 
     /** Stored Forge Energy for powered tiers. */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> ENERGY =
