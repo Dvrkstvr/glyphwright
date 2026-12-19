@@ -28,6 +28,8 @@ public final class BoardScreen extends Screen {
     private Button loadButton;
     private Button deleteButton;
     private int selected = -1;
+    /** An action was sent; buttons wait for the server's updated list. */
+    private boolean waiting;
     private int scroll;
     private int seenVersion = -1;
     private int left;
@@ -44,7 +46,7 @@ public final class BoardScreen extends Screen {
     @Override
     protected void init() {
         left = (width - WIDTH) / 2;
-        top = (height - (ROWS * ROW_H + 120)) / 2;
+        top = Math.max(4, (height - (ROWS * ROW_H + 120)) / 2);
         int y = listTop() + ROWS * ROW_H + 6;
         loadButton = addRenderableWidget(Button.builder(Component.translatable("screen.glyphwright.board.load"), b -> act(TemplateActionPayload.LOAD, true))
                 .bounds(left + 8, y, 118, 18).build());
@@ -57,6 +59,8 @@ public final class BoardScreen extends Screen {
         addRenderableWidget(Button.builder(Component.translatable("screen.glyphwright.board.save"), b -> {
             PacketDistributor.sendToServer(new TemplateActionPayload(TemplateActionPayload.SAVE, 0, nameBox.getValue()));
             nameBox.setValue("");
+            waiting = true;
+            updateButtons();
         }).bounds(left + 172, y - 1, WIDTH - 180, 18).build());
         y += 24;
         importBox = addRenderableWidget(new EditBox(font, left + 8, y, 160, 16, Component.translatable("screen.glyphwright.board.import_id")));
@@ -65,6 +69,8 @@ public final class BoardScreen extends Screen {
         addRenderableWidget(Button.builder(Component.translatable("screen.glyphwright.board.import"), b -> {
             if (!importBox.getValue().isBlank()) {
                 PacketDistributor.sendToServer(new TemplateActionPayload(TemplateActionPayload.IMPORT, 0, importBox.getValue()));
+                waiting = true;
+                updateButtons();
             }
         }).bounds(left + 172, y - 1, WIDTH - 180, 18).build());
         PacketDistributor.sendToServer(new TemplateActionPayload(TemplateActionPayload.LIST, 0, ""));
@@ -72,15 +78,16 @@ public final class BoardScreen extends Screen {
     }
 
     private void act(int action, boolean close) {
-        if (selected < 0 || selected >= ClientTemplates.names().size()) return;
-        PacketDistributor.sendToServer(new TemplateActionPayload(action, selected, ""));
+        if (waiting || selected < 0 || selected >= ClientTemplates.names().size()) return;
+        PacketDistributor.sendToServer(new TemplateActionPayload(action, selected, ClientTemplates.names().get(selected)));
+        waiting = true;
         if (action == TemplateActionPayload.DELETE) selected = -1;
         updateButtons();
         if (close) onClose();
     }
 
     private void updateButtons() {
-        boolean has = selected >= 0 && selected < ClientTemplates.names().size();
+        boolean has = !waiting && selected >= 0 && selected < ClientTemplates.names().size();
         loadButton.active = has;
         deleteButton.active = has;
     }
@@ -89,6 +96,7 @@ public final class BoardScreen extends Screen {
     public void tick() {
         if (ClientTemplates.version() != seenVersion) {
             seenVersion = ClientTemplates.version();
+            waiting = false;
             if (selected >= ClientTemplates.names().size()) selected = -1;
             scroll = Mth.clamp(scroll, 0, maxScroll());
             updateButtons();
@@ -127,6 +135,10 @@ public final class BoardScreen extends Screen {
             g.drawString(font, names.get(i), left + 12, y + 3, 0xFFFFFFFF, false);
             Component size = Component.translatable("screen.glyphwright.board.blocks", ClientTemplates.size(i));
             g.drawString(font, size, left + WIDTH - 12 - font.width(size), y + 3, 0xFF9FA8B0, false);
+        }
+        Component status = ClientTemplates.status();
+        if (!status.getString().isEmpty()) {
+            g.drawString(font, status, left + WIDTH - 8 - Math.min(font.width(status), WIDTH - 90), top + 8, 0xFFFFFFFF, false);
         }
         int hintY = top + ROWS * ROW_H + 120 - 22;
         g.drawWordWrap(font, Component.translatable("screen.glyphwright.board.hint"), left + 8, hintY, WIDTH - 16, 0xFF808890);

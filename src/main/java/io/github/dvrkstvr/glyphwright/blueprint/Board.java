@@ -53,6 +53,9 @@ import org.jetbrains.annotations.Nullable;
  */
 public final class Board {
     private static final int ACTION_INTERVAL = 4;
+    /** Importing reads and converts a whole structure file: allow it once every two seconds. */
+    private static final int IMPORT_INTERVAL = 40;
+    private static final Map<UUID, Long> LAST_IMPORT = new HashMap<>();
     private static final Map<UUID, Long> LAST_ACTION = new HashMap<>();
 
     private Board() {}
@@ -73,7 +76,10 @@ public final class Board {
                                                     StringArgumentType.getString(ctx, "name")));
                                             return 1;
                                         }))))));
-        bus.addListener(PlayerEvent.PlayerLoggedOutEvent.class, e -> LAST_ACTION.remove(e.getEntity().getUUID()));
+        bus.addListener(PlayerEvent.PlayerLoggedOutEvent.class, e -> {
+            LAST_ACTION.remove(e.getEntity().getUUID());
+            LAST_IMPORT.remove(e.getEntity().getUUID());
+        });
     }
 
     private static int importCommand(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
@@ -97,7 +103,9 @@ public final class Board {
         }
         TemplateStore store = TemplateStore.get(sp.server);
         List<TemplateStore.Template> list = store.of(sp.getUUID());
-        int index = action.index();
+        // Load and delete go by name, so a stale list on the client can't hit the wrong template.
+        int index = indexOf(list, action.name());
+        status = Component.empty();
         switch (action.action()) {
             case TemplateActionPayload.SAVE -> {
                 Clipboard clip = tool.get(ModDataComponents.CLIPBOARD.get());
@@ -120,10 +128,29 @@ public final class Board {
                 store.setDirty();
                 say(sp, Component.translatable("message.glyphwright.template_deleted", gone.name()), true);
             }
-            case TemplateActionPayload.IMPORT -> importStructure(sp, store, list, tool, action.name());
+            case TemplateActionPayload.IMPORT -> {
+                long now = sp.serverLevel().getGameTime();
+                Long last = LAST_IMPORT.get(sp.getUUID());
+                if (last != null && now >= last && now - last < IMPORT_INTERVAL) {
+                    say(sp, Component.translatable("message.glyphwright.import_wait"), false);
+                } else {
+                    LAST_IMPORT.put(sp.getUUID(), now);
+                    importStructure(sp, store, list, tool, action.name());
+                }
+            }
             default -> { }
         }
-        sendList(sp, list);
+        sendList(sp, list, status);
+    }
+
+    /** The last message of this action, also shown on the board screen (the action bar is hidden behind it). */
+    private static Component status = Component.empty();
+
+    private static int indexOf(List<TemplateStore.Template> list, String name) {
+        for (int i = 0; i < list.size(); i++) {
+            if (list.get(i).name().equals(name)) return i;
+        }
+        return -1;
     }
 
     private static boolean save(ServerPlayer sp, TemplateStore store, List<TemplateStore.Template> list, String name, Clipboard clip) {
@@ -157,8 +184,14 @@ public final class Board {
 
     private static void importStructure(ServerPlayer sp, TemplateStore store, List<TemplateStore.Template> list,
                                         ItemStack tool, String raw) {
-        ResourceLocation id = ResourceLocation.tryParse(raw.strip());
-        Optional<StructureTemplate> template = id == null ? Optional.empty() : sp.serverLevel().getStructureManager().get(id);
+        String text = raw.strip();
+        ResourceLocation id = text.length() > 128 ? null : ResourceLocation.tryParse(text);
+        Optional<StructureTemplate> template;
+        try {
+            template = id == null ? Optional.empty() : sp.serverLevel().getStructureManager().get(id);
+        } catch (RuntimeException e) {
+            template = Optional.empty(); // bad path: treat as missing
+        }
         if (template.isEmpty()) {
             say(sp, Component.translatable("message.glyphwright.import_missing", raw), false);
             return;
@@ -173,7 +206,10 @@ public final class Board {
             say(sp, Component.translatable("message.glyphwright.import_empty", raw), false);
             return;
         }
-        String name = TemplateStore.clampName(id.getPath().substring(id.getPath().lastIndexOf('/') + 1));
+        String base = TemplateStore.clampName(id.getPath().substring(id.getPath().lastIndexOf('/') + 1));
+        // Imports never replace a template of the same name: number them instead.
+        String name = base;
+        for (int n = 2; indexOf(list, name) >= 0; n++) name = TemplateStore.clampName(base.substring(0, Math.min(base.length(), 26)) + " (" + n + ")");
         if (save(sp, store, list, name, clip)) {
             load(tool, clip);
             say(sp, Component.translatable("message.glyphwright.imported", clip.size(), name), true);
@@ -207,18 +243,20 @@ public final class Board {
         return Clipboard.of(out, BlockPos.ZERO);
     }
 
-    private static void sendList(ServerPlayer sp, List<TemplateStore.Template> list) {
+    private static void sendList(ServerPlayer sp, List<TemplateStore.Template> list, Component status) {
         List<String> names = new ArrayList<>(list.size());
         List<Integer> sizes = new ArrayList<>(list.size());
         for (TemplateStore.Template t : list) {
             names.add(t.name());
             sizes.add(t.clipboard().size());
         }
-        PacketDistributor.sendToPlayer(sp, new TemplateListPayload(names, sizes));
+        PacketDistributor.sendToPlayer(sp, new TemplateListPayload(names, sizes, status));
     }
 
     private static void say(ServerPlayer sp, Component message, boolean good) {
-        sp.displayClientMessage(good ? message : message.copy().withStyle(ChatFormatting.RED), true);
+        Component shown = good ? message : message.copy().withStyle(ChatFormatting.RED);
+        status = shown;
+        sp.displayClientMessage(shown, true);
         if (good) sp.playNotifySound(SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.6f, 1.3f);
         else sp.playNotifySound(SoundEvents.NOTE_BLOCK_BASS.value(), SoundSource.PLAYERS, 0.5f, 0.6f);
     }

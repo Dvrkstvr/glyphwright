@@ -251,7 +251,6 @@ public record ToolPreview(GlyphToolItem tool, ItemStack held, ShapeMode shape, @
                 box == null ? null : box[0], box == null ? null : box[1], paste, null, state, true, null);
     }
 
-<<<<<<< HEAD
     private static BlockPos[] boundsOf(List<BlockPos> positions) {
         int x0 = Integer.MAX_VALUE, y0 = Integer.MAX_VALUE, z0 = Integer.MAX_VALUE;
         int x1 = Integer.MIN_VALUE, y1 = Integer.MIN_VALUE, z1 = Integer.MIN_VALUE;
@@ -260,7 +259,8 @@ public record ToolPreview(GlyphToolItem tool, ItemStack held, ShapeMode shape, @
             x1 = Math.max(x1, p.getX()); y1 = Math.max(y1, p.getY()); z1 = Math.max(z1, p.getZ());
         }
         return new BlockPos[] {new BlockPos(x0, y0, z0), new BlockPos(x1, y1, z1)};
-=======
+    }
+
     /** Design mode only ghosts blocks you carry: drop the rest from a paste preview, like the server does. */
     private static @Nullable PastePlan carriedOnly(LocalPlayer player, ItemStack held, @Nullable PastePlan plan) {
         if (plan == null || plan.refused()) return plan;
@@ -269,7 +269,6 @@ public record ToolPreview(GlyphToolItem tool, ItemStack held, ShapeMode shape, @
             if (DesignMode.carries(player, held, p.state().getBlock())) kept.add(p);
         }
         return new PastePlan(java.util.List.copyOf(kept), plan.problem());
->>>>>>> claude/build-mode
     }
 
     private record DesignKey(Level level, BlockPos a, @Nullable BlockPos b, ShapeMode shape, @Nullable Direction facing,

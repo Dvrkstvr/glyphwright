@@ -139,7 +139,7 @@
   "screen.glyphwright.board.delete": "Delete",
   "screen.glyphwright.board.name": "Name for your clipboard…",
   "screen.glyphwright.board.save": "Save clipboard",
-  "screen.glyphwright.board.import_id": "Structure id, e.g. minecraft:igloo/top",
+  "screen.glyphwright.board.import_id": "Structure id…",
   "screen.glyphwright.board.import": "Import",
   "screen.glyphwright.board.empty": "No templates yet: copy something, then save it here.",
   "screen.glyphwright.board.blocks": "%s blocks",
@@ -153,5 +153,6 @@
   "message.glyphwright.import_empty": "%s has no blocks a glyph can place.",
   "message.glyphwright.imported": "Imported %s blocks as \"%s\" and loaded it onto your glyph.",
   "message.glyphwright.design_not_carried": "You need some %s with you to design with it.",
-  "message.glyphwright.design_skipped": "Some ghosts were left out: you don't carry %s (or other blocks)."
+  "message.glyphwright.design_skipped": "Some ghosts were left out: you don't carry %s (or other blocks).",
+  "message.glyphwright.import_wait": "Wait a moment before importing again."
 }

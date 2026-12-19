@@ -576,16 +576,20 @@ public final class DesignMode {
         Map<BlockPos, BlockState> blocks = new LinkedHashMap<>();
         Map<BlockPos, BlockState> removal = new LinkedHashMap<>();
         for (BlockPos p : group) {
+            // Only take what the clipboard can hold; anything else stays where it is.
+            if (Clipboard.sanitize(bp.get(p)) == null) continue;
             blocks.put(p, bp.get(p));
             removal.put(p, null);
         }
-        tool.set(ModDataComponents.CLIPBOARD.get(), Clipboard.of(blocks, pos));
+        if (blocks.isEmpty()) return;
+        Clipboard moved = Clipboard.of(blocks, pos);
+        tool.set(ModDataComponents.CLIPBOARD.get(), moved);
         PasteSettings settings = GlyphToolItem.pasteSettings(tool);
         tool.set(ModDataComponents.PASTE.get(), new PasteSettings(0, false, settings.count()));
         tool.set(ModDataComponents.SHAPE.get(), ShapeMode.PASTE);
         edit(sp, removal, true);
         sp.playNotifySound(SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 0.7f, 0.9f);
-        sp.displayClientMessage(Component.translatable("message.glyphwright.move_picked", group.size()), true);
+        sp.displayClientMessage(Component.translatable("message.glyphwright.move_picked", moved.size()), true);
     }
 
     /** Ghosts joined to {@code start} by a face, edge or corner (built or not), at most {@code max}. */

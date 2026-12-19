@@ -74,8 +74,10 @@ public final class TemplateStore extends SavedData {
     }
 
     public static String clampName(String name) {
-        String clean = name.strip().replaceAll("[\\p{Cntrl}]", "");
-        if (clean.isEmpty()) clean = "Template";
-        return clean.length() > MAX_NAME ? clean.substring(0, MAX_NAME) : clean;
+        String clean = name.replaceAll("[\\p{Cntrl}§]", "").strip();
+        if (clean.codePointCount(0, clean.length()) > MAX_NAME) {
+            clean = clean.substring(0, clean.offsetByCodePoints(0, MAX_NAME)).strip();
+        }
+        return clean.isEmpty() ? "Template" : clean;
     }
 }
