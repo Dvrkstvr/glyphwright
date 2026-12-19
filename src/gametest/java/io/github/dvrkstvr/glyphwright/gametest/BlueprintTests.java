@@ -55,6 +55,8 @@ public final class BlueprintTests {
         Blueprint bp = new Blueprint();
         BlockPos air = h.absolutePos(new BlockPos(1, 2, 1));
         BlockPos solid = h.absolutePos(new BlockPos(2, 2, 1));
+        // The 1x1x1 test template is walled in by barriers, so set both spots explicitly.
+        h.setBlock(new BlockPos(1, 2, 1), Blocks.AIR);
         h.setBlock(new BlockPos(2, 2, 1), Blocks.STONE);
         h.assertTrue(DesignMode.free(h.getLevel(), bp, air), "air should take a ghost");
         h.assertFalse(DesignMode.free(h.getLevel(), bp, solid), "stone spot shouldn't take a ghost");

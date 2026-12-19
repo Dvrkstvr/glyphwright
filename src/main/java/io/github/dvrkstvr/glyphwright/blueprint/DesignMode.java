@@ -50,6 +50,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.ICancellableEvent;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.common.util.TriState;
@@ -87,6 +88,15 @@ public final class DesignMode {
     private record UndoStep(ResourceKey<Level> dimension, List<Change> changes) {}
 
     private static final Map<UUID, Deque<UndoStep>> UNDO = new HashMap<>();
+    /** Last spot inside the leash, to pull back to (never into a wall you didn't pass). */
+    private static final Map<UUID, Vec3> LAST_INSIDE = new HashMap<>();
+    /** Game time of each player's last Design action / toggle, to keep a modded client from spamming work. */
+    private static final Map<UUID, Long> LAST_ACTION = new HashMap<>();
+    private static final Map<UUID, Long> LAST_TOGGLE = new HashMap<>();
+    private static final int USE_INTERVAL = 3;
+    private static final int TOGGLE_INTERVAL = 20;
+    /** Blocks per sync packet; well under the 1 MiB payload limit even with 10-byte positions. */
+    private static final int SYNC_CHUNK = 16_384;
 
     private DesignMode() {}
 
@@ -102,7 +112,11 @@ public final class DesignMode {
         });
         bus.addListener(PlayerEvent.PlayerLoggedOutEvent.class, e -> {
             if (e.getEntity() instanceof ServerPlayer sp && state(sp).active()) exit(sp, true);
-            UNDO.remove(e.getEntity().getUUID());
+            UUID id = e.getEntity().getUUID();
+            UNDO.remove(id);
+            LAST_INSIDE.remove(id);
+            LAST_ACTION.remove(id);
+            LAST_TOGGLE.remove(id);
         });
         bus.addListener(PlayerEvent.PlayerChangedDimensionEvent.class, e -> {
             if (e.getEntity() instanceof ServerPlayer sp) sync(sp);
@@ -110,7 +124,8 @@ public final class DesignMode {
         bus.addListener(PlayerEvent.PlayerRespawnEvent.class, e -> {
             if (e.getEntity() instanceof ServerPlayer sp) sync(sp);
         });
-        bus.addListener(LivingDeathEvent.class, e -> {
+        // Lowest priority and skipped if cancelled: a totem-like mod that saves you keeps you designing.
+        bus.addListener(EventPriority.LOWEST, false, LivingDeathEvent.class, e -> {
             if (e.getEntity() instanceof ServerPlayer sp && state(sp).active()) exit(sp, false);
         });
         bus.addListener(PlayerEvent.PlayerChangeGameModeEvent.class, e -> {
@@ -166,7 +181,8 @@ public final class DesignMode {
     // ---------------------------------------------------------------- state
 
     private static DesignState state(ServerPlayer sp) {
-        return sp.getData(ModAttachments.DESIGN.get());
+        // hasData first: getData would attach (and save) an empty state on every player that ever ticks.
+        return sp.hasData(ModAttachments.DESIGN.get()) ? sp.getData(ModAttachments.DESIGN.get()) : DesignState.NONE;
     }
 
     /** Whether this player is designing. Works on both sides (the client only knows about itself). */
@@ -180,21 +196,47 @@ public final class DesignMode {
     }
 
     public static void toggle(ServerPlayer sp) {
+        long now = sp.serverLevel().getGameTime();
+        Long last = LAST_TOGGLE.get(sp.getUUID());
+        if (last != null && now - last < TOGGLE_INTERVAL && now >= last) return;
+        LAST_TOGGLE.put(sp.getUUID(), now);
         if (state(sp).active()) {
             exit(sp, true);
             return;
         }
         if (!(sp.getMainHandItem().getItem() instanceof GlyphToolItem)) return;
-        if (sp.isSpectator() || sp.isPassenger() || sp.isSleeping() || !sp.isAlive()) {
-            sp.displayClientMessage(Component.translatable("message.glyphwright.design_blocked").withStyle(ChatFormatting.RED), true);
+        String why = whyNot(sp);
+        if (why != null) {
+            sp.displayClientMessage(Component.translatable(why).withStyle(ChatFormatting.RED), true);
+            sp.playNotifySound(SoundEvents.NOTE_BLOCK_BASS.value(), SoundSource.PLAYERS, 0.5f, 0.6f);
             return;
         }
         enter(sp);
     }
 
+    /**
+     * Design mode protects you from harm, so it can't be a panic button: only start it standing on
+     * solid ground, out of danger and out of a fight. Creative players skip the checks.
+     * @return a translation key saying why not, or null if it's fine
+     */
+    private static @Nullable String whyNot(ServerPlayer sp) {
+        if (sp.isSpectator() || sp.isPassenger() || sp.isSleeping() || !sp.isAlive()) return "message.glyphwright.design_blocked";
+        if (sp.containerMenu != sp.inventoryMenu) return "message.glyphwright.design_blocked";
+        if (sp.isCreative()) return null;
+        if (!sp.onGround() || sp.isFallFlying() || sp.isInWater() || sp.isInLava() || sp.isOnFire() || sp.isFullyFrozen()) {
+            return "message.glyphwright.design_not_safe";
+        }
+        boolean recentlyHurt = sp.hurtTime > 0
+                || (sp.getLastHurtByMob() != null && sp.tickCount - sp.getLastHurtByMobTimestamp() < 200);
+        if (recentlyHurt) return "message.glyphwright.design_in_combat";
+        return null;
+    }
+
     private static void enter(ServerPlayer sp) {
-        sp.setData(ModAttachments.DESIGN.get(),
-                new DesignState(true, sp.position(), sp.getYRot(), sp.getXRot(), sp.level().dimension()));
+        sp.setData(ModAttachments.DESIGN.get(), new DesignState(true, sp.position(), sp.getYRot(), sp.getXRot(),
+                sp.level().dimension(), sp.getAbilities().mayfly, sp.getAbilities().flying));
+        LAST_INSIDE.put(sp.getUUID(), sp.position());
+        sp.stopUsingItem();
         sp.getAbilities().mayfly = true;
         sp.getAbilities().flying = true;
         sp.onUpdateAbilities();
@@ -209,8 +251,14 @@ public final class DesignMode {
     public static void exit(ServerPlayer sp, boolean returnHome) {
         DesignState was = state(sp);
         sp.removeData(ModAttachments.DESIGN.get());
+        LAST_INSIDE.remove(sp.getUUID());
         GameType mode = sp.gameMode.getGameModeForPlayer();
         mode.updatePlayerAbilities(sp.getAbilities());
+        // Hand back flight another mod gave before Design mode (it may also re-grant it itself next tick).
+        if (was.hadFlight()) {
+            sp.getAbilities().mayfly = true;
+            sp.getAbilities().flying = was.wasFlying();
+        }
         sp.onUpdateAbilities();
         ItemStack held = sp.getMainHandItem();
         if (held.getItem() instanceof GlyphToolItem) held.remove(ModDataComponents.ANCHOR.get());
@@ -242,13 +290,15 @@ public final class DesignMode {
             sp.getAbilities().flying = true;
             sp.onUpdateAbilities();
         }
-        // Stay on the leash: pull back to the edge of the allowed sphere.
+        // Stay on the leash: past the edge, go back to the last spot you were at inside it.
         double max = GlyphwrightConfig.DESIGN_MAX_DISTANCE.get();
-        Vec3 offset = sp.position().subtract(s.entry());
-        if (offset.lengthSqr() > max * max) {
-            Vec3 back = s.entry().add(offset.normalize().scale(max - 0.5));
+        if (sp.position().distanceToSqr(s.entry()) > max * max) {
+            Vec3 back = LAST_INSIDE.getOrDefault(sp.getUUID(), s.entry());
             sp.connection.teleport(back.x, back.y, back.z, sp.getYRot(), sp.getXRot());
+            sp.setDeltaMovement(Vec3.ZERO);
             sp.displayClientMessage(Component.translatable("message.glyphwright.design_edge").withStyle(ChatFormatting.GOLD), true);
+        } else {
+            LAST_INSIDE.put(sp.getUUID(), sp.position());
         }
     }
 
@@ -261,13 +311,20 @@ public final class DesignMode {
     /** Send the whole blueprint for the player's current dimension, plus their Design status. */
     public static void sync(ServerPlayer sp) {
         Blueprint bp = blueprint(sp);
-        List<Long> positions = new ArrayList<>(bp.size());
-        List<Integer> states = new ArrayList<>(bp.size());
+        List<Long> positions = new ArrayList<>();
+        List<Integer> states = new ArrayList<>();
+        boolean first = true;
         for (Map.Entry<BlockPos, BlockState> e : bp.ghosts().entrySet()) {
             positions.add(e.getKey().asLong());
             states.add(Block.getId(e.getValue()));
+            if (positions.size() == SYNC_CHUNK) {
+                PacketDistributor.sendToPlayer(sp, new BlueprintSyncPayload(first, List.copyOf(positions), List.copyOf(states)));
+                positions.clear();
+                states.clear();
+                first = false;
+            }
         }
-        PacketDistributor.sendToPlayer(sp, new BlueprintSyncPayload(true, positions, states));
+        if (first || !positions.isEmpty()) PacketDistributor.sendToPlayer(sp, new BlueprintSyncPayload(first, positions, states));
         sendStatus(sp);
     }
 
@@ -298,7 +355,11 @@ public final class DesignMode {
             states.add(e.getValue() == null ? 0 : Block.getId(e.getValue()));
         }
         BlueprintStore.get(sp.serverLevel()).setDirty();
-        PacketDistributor.sendToPlayer(sp, new BlueprintSyncPayload(false, positions, states));
+        for (int from = 0; from < positions.size(); from += SYNC_CHUNK) {
+            int to = Math.min(positions.size(), from + SYNC_CHUNK);
+            PacketDistributor.sendToPlayer(sp, new BlueprintSyncPayload(false,
+                    List.copyOf(positions.subList(from, to)), List.copyOf(states.subList(from, to))));
+        }
         if (undoable) {
             Deque<UndoStep> steps = UNDO.computeIfAbsent(sp.getUUID(), id -> new ArrayDeque<>());
             steps.push(new UndoStep(sp.level().dimension(), undo));
@@ -323,6 +384,11 @@ public final class DesignMode {
         if (!state(sp).active()) return;
         ItemStack tool = sp.getMainHandItem();
         if (!(tool.getItem() instanceof GlyphToolItem item)) return;
+        long now = sp.serverLevel().getGameTime();
+        Long last = LAST_ACTION.get(sp.getUUID());
+        int interval = action.action() == DesignActionPayload.USE ? USE_INTERVAL : 1;
+        if (last != null && now >= last && now - last < interval) return;
+        LAST_ACTION.put(sp.getUUID(), now);
         if (action.action() == DesignActionPayload.UNDO) {
             undo(sp);
             return;
@@ -540,11 +606,21 @@ public final class DesignMode {
 
     private static void undo(ServerPlayer sp) {
         Deque<UndoStep> steps = UNDO.get(sp.getUUID());
-        UndoStep step = steps == null ? null : steps.poll();
-        if (step == null || step.dimension() != sp.level().dimension()) {
+        // Only undo changes made in this dimension; others wait until you're back there.
+        UndoStep step = null;
+        if (steps != null) {
+            for (UndoStep candidate : steps) {
+                if (candidate.dimension() == sp.level().dimension()) {
+                    step = candidate;
+                    break;
+                }
+            }
+        }
+        if (step == null) {
             sp.displayClientMessage(Component.translatable("message.glyphwright.nothing_to_undo"), true);
             return;
         }
+        steps.remove(step);
         Map<BlockPos, BlockState> back = new LinkedHashMap<>();
         for (int i = step.changes().size() - 1; i >= 0; i--) {
             Change c = step.changes().get(i);

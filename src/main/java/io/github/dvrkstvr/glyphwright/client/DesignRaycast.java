@@ -20,9 +20,24 @@ public final class DesignRaycast {
 
     private DesignRaycast() {}
 
+    private record Key(Vec3 eye, Vec3 dir, int version, long time) {}
+
+    private static Key lastKey;
+    private static Hit lastHit;
+
+    /** The renderer, the outline and the HUD all ask every frame; work it out once per view. */
     public static @Nullable Hit pick(Player player, float partialTick) {
         Vec3 eye = player.getEyePosition(partialTick);
         Vec3 dir = player.getViewVector(partialTick);
+        Key key = new Key(eye, dir, ClientBlueprint.version(), player.level().getGameTime());
+        if (!key.equals(lastKey)) {
+            lastHit = compute(player, eye, dir);
+            lastKey = key;
+        }
+        return lastHit;
+    }
+
+    private static @Nullable Hit compute(Player player, Vec3 eye, Vec3 dir) {
         double reach = DesignMode.REACH;
         BlockHitResult real = player.level().clip(new ClipContext(eye, eye.add(dir.scale(reach)),
                 ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, player));

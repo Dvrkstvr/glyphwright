@@ -94,7 +94,7 @@
   "screen.glyphwright.picker.count": "%s blocks · click or press Enter",
   "message.glyphwright.design_on": "Design mode: fly and place free ghost blocks.",
   "message.glyphwright.design_off": "Back from Design mode.",
-  "message.glyphwright.design_blocked": "You can't start Design mode right now.",
+  "message.glyphwright.design_blocked": "You can't start Design mode right now (close menus and get off mounts).",
   "message.glyphwright.design_edge": "That's as far as Design mode reaches from where you started.",
   "message.glyphwright.not_designable": "%s can't be a ghost block.",
   "message.glyphwright.design_block": "Designing with %s",
@@ -116,5 +116,7 @@
   "hud.glyphwright.design_too_many": "Too many ghosts for one click",
   "hud.glyphwright.design_need_block": "Middle-click a block or press %s to choose one",
   "hud.glyphwright.design_nothing": "No room for ghosts here",
-  "hud.glyphwright.design_place": "Right-click: place %s ghosts"
+  "hud.glyphwright.design_place": "Right-click: place %s ghosts",
+  "message.glyphwright.design_not_safe": "Stand on solid ground, out of water, lava and fire, to start Design mode.",
+  "message.glyphwright.design_in_combat": "You can't start Design mode right after taking damage."
 }

@@ -35,7 +35,7 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 public final class BlueprintRenderer {
     private static final double RANGE = 96;
     /** Nearest ghosts drawn as models; past that the far ones are skipped (they're tiny anyway). */
-    private static final int MAX_DRAWN = 12_000;
+    private static final int MAX_DRAWN = 8_000;
     private static final float ALPHA = 0.42f;
 
     private record Visible(Map<BlockState, List<BlockPos>> ghosts, Map<BlockState, List<BlockPos>> blocked) {}
@@ -97,10 +97,9 @@ public final class BlueprintRenderer {
         for (Map.Entry<BlockPos, BlockState> e : ClientBlueprint.ghosts().entrySet()) {
             if (e.getKey().distToCenterSqr(eye) <= range2) near.add(e);
         }
-        if (near.size() > MAX_DRAWN) {
-            near.sort(Comparator.comparingDouble(e -> e.getKey().distToCenterSqr(eye)));
-            near = near.subList(0, MAX_DRAWN);
-        }
+        // Nearest first, so any cap (here or per block type in the model renderer) drops the far ones.
+        near.sort(Comparator.comparingDouble(e -> e.getKey().distToCenterSqr(eye)));
+        if (near.size() > MAX_DRAWN) near = near.subList(0, MAX_DRAWN);
         Map<BlockState, List<BlockPos>> ghosts = new LinkedHashMap<>();
         Map<BlockState, List<BlockPos>> blocked = new LinkedHashMap<>();
         for (Map.Entry<BlockPos, BlockState> e : near) {

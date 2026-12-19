@@ -21,6 +21,9 @@ import net.neoforged.neoforge.network.PacketDistributor;
  */
 @EventBusSubscriber(modid = Glyphwright.MOD_ID, value = Dist.CLIENT)
 public final class DesignInputHandler {
+    /** Holding left-click fires every tick; only a fresh press removes a ghost. */
+    private static long lastAttackTick = Long.MIN_VALUE;
+
     private DesignInputHandler() {}
 
     @SubscribeEvent
@@ -37,7 +40,10 @@ public final class DesignInputHandler {
         int action;
         if (event.isPickBlock()) action = DesignActionPayload.PICK;
         else if (event.isAttack()) {
-            if (!aim.ghost()) return;
+            long now = mc.level.getGameTime();
+            boolean held = now - lastAttackTick <= 1 && now >= lastAttackTick;
+            lastAttackTick = now;
+            if (held || !aim.ghost()) return;
             action = DesignActionPayload.REMOVE;
         } else action = DesignActionPayload.USE;
         PacketDistributor.sendToServer(DesignActionPayload.of(action, aim.hit().getBlockPos(),
