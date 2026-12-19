@@ -32,6 +32,7 @@ public final class BlockPickerScreen extends Screen {
     private static List<ItemStack> allBlocks;
 
     private final @Nullable Block current;
+    private final ItemStack tool;
     private EditBox search;
     private List<ItemStack> shown = List.of();
     private int scrollRow;
@@ -41,6 +42,7 @@ public final class BlockPickerScreen extends Screen {
     public BlockPickerScreen(ItemStack tool) {
         super(Component.translatable("screen.glyphwright.picker"));
         this.current = tool.get(ModDataComponents.DESIGN_BLOCK.get());
+        this.tool = tool;
     }
 
     private static List<ItemStack> allBlocks() {
@@ -78,11 +80,17 @@ public final class BlockPickerScreen extends Screen {
 
     private void refilter() {
         String query = search.getValue().trim().toLowerCase(Locale.ROOT);
+        // Only blocks you carry (creative and the Ascended Glyph: everything).
+        List<ItemStack> pool = new ArrayList<>();
+        for (ItemStack stack : allBlocks()) {
+            if (minecraft != null && minecraft.player != null && stack.getItem() instanceof BlockItem b
+                    && DesignMode.carries(minecraft.player, tool, b.getBlock())) pool.add(stack);
+        }
         if (query.isEmpty()) {
-            shown = allBlocks();
+            shown = pool;
         } else {
             List<ItemStack> out = new ArrayList<>();
-            for (ItemStack stack : allBlocks()) {
+            for (ItemStack stack : pool) {
                 String name = stack.getHoverName().getString().toLowerCase(Locale.ROOT);
                 String id = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
                 if (name.contains(query) || id.contains(query)) out.add(stack);

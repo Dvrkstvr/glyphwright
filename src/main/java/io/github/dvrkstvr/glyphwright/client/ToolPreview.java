@@ -181,7 +181,7 @@ public record ToolPreview(GlyphToolItem tool, ItemStack held, ShapeMode shape, @
             BlockHitResult hit = aim.hit();
             corner = hit.getBlockPos();
             target = !aim.ghost() && level.getBlockState(corner).canBeReplaced() ? corner : corner.relative(hit.getDirection());
-            if (designBlock != null && DesignMode.designable(designBlock)) {
+            if (designBlock != null && DesignMode.designable(designBlock) && DesignMode.carries(player, held, designBlock)) {
                 state = DesignMode.placementState(player, designBlock, target, hit.getDirection(), hit.getLocation());
             }
         }
