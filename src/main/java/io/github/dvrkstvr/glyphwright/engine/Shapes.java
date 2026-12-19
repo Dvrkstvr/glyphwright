@@ -38,8 +38,15 @@ public final class Shapes {
      * @param replace   existing blocks to swap for the new block (terrain brushes)
      * @param remove    existing blocks to break, in break order (terrain brushes)
      * @param problem   why it was refused, or {@link Problem#NONE}
+     * @param layers    the block for each fill and swap, when they differ (the terrain brush's grass, dirt and
+     *                  stone layers); null means every fill and swap uses the tool's one block
      */
-    public record Plan(List<BlockPos> positions, List<BlockPos> replace, List<BlockPos> remove, Problem problem) {
+    public record Plan(List<BlockPos> positions, List<BlockPos> replace, List<BlockPos> remove, Problem problem,
+                       @org.jetbrains.annotations.Nullable java.util.Map<BlockPos, net.minecraft.world.level.block.state.BlockState> layers) {
+        public Plan(List<BlockPos> positions, List<BlockPos> replace, List<BlockPos> remove, Problem problem) {
+            this(positions, replace, remove, problem, null);
+        }
+
         public Plan(List<BlockPos> positions, Problem problem) {
             this(positions, List.of(), List.of(), problem);
         }
@@ -94,7 +101,7 @@ public final class Shapes {
             case WALL -> Math.max(spanX, spanZ) * spanY;
             case FLOOR, FILL -> spanX * spanY * spanZ;
             case BOX -> Math.min(spanX * spanY * spanZ, 2 * (spanX * spanY + spanY * spanZ + spanX * spanZ));
-            case BALL, DOME, PAINT, FLATTEN, SMOOTH, COPY, PASTE, ARRAY, MOVE -> throw new IllegalArgumentException("Brushes are planned separately");
+            case BALL, DOME, PAINT, FLATTEN, SMOOTH, TERRAIN, COPY, PASTE, ARRAY, MOVE -> throw new IllegalArgumentException("Brushes are planned separately");
         };
         if (scan > scanLimit(max)) return Plan.refused(Problem.TOO_LARGE_AREA);
 
@@ -115,7 +122,7 @@ public final class Shapes {
                     }
                 }
             }
-            case BALL, DOME, PAINT, FLATTEN, SMOOTH, COPY, PASTE, ARRAY, MOVE -> throw new IllegalArgumentException("Brushes are planned separately");
+            case BALL, DOME, PAINT, FLATTEN, SMOOTH, TERRAIN, COPY, PASTE, ARRAY, MOVE -> throw new IllegalArgumentException("Brushes are planned separately");
             case FLOOR, FILL, BOX -> {
                 boolean hollow = mode == ShapeMode.BOX;
                 for (int y = minY; y <= maxY; y++) {

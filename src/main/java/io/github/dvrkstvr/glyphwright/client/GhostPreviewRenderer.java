@@ -100,7 +100,15 @@ public final class GhostPreviewRenderer {
 
         // The server refuses the whole build if any block is missing, so it's all red or all white.
         boolean missing = preview.missingBlocks();
-        if (state != null && state.getRenderShape() == RenderShape.MODEL) {
+        if (plan.layers() != null) {
+            // Terrain brush: draw each layer (grass, dirt, stone...) with its own block.
+            for (var e : byState(ghosts, plan.layers()).entrySet()) {
+                if (e.getKey().getRenderShape() == RenderShape.MODEL) renderGhostModels(mc, pose, buffers, e.getKey(), e.getValue(), missing, GHOST_SCALE);
+            }
+            for (var e : byState(swaps, plan.layers()).entrySet()) {
+                if (e.getKey().getRenderShape() == RenderShape.MODEL) renderGhostModels(mc, pose, buffers, e.getKey(), e.getValue(), missing, SWAP_SCALE);
+            }
+        } else if (state != null && state.getRenderShape() == RenderShape.MODEL) {
             renderGhostModels(mc, pose, buffers, state, ghosts, missing, GHOST_SCALE);
             renderGhostModels(mc, pose, buffers, state, swaps, missing, SWAP_SCALE);
         }
@@ -239,6 +247,15 @@ public final class GhostPreviewRenderer {
     }
 
     /** Draw {@code state}'s model at each position, tinted and see-through. Shared with the blueprint renderer. */
+    private static java.util.Map<BlockState, List<BlockPos>> byState(List<BlockPos> spots, java.util.Map<BlockPos, BlockState> layers) {
+        java.util.Map<BlockState, List<BlockPos>> out = new java.util.LinkedHashMap<>();
+        for (BlockPos p : spots) {
+            BlockState s = layers.get(p);
+            if (s != null) out.computeIfAbsent(s, k -> new java.util.ArrayList<>()).add(p);
+        }
+        return out;
+    }
+
     static void renderGhostModels(Minecraft mc, PoseStack pose, MultiBufferSource.BufferSource buffers,
                                   BlockState state, List<BlockPos> ghosts, float tr, float tg, float tb, float alpha,
                                   float scale) {

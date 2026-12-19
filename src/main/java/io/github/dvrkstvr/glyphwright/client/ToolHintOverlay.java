@@ -74,7 +74,12 @@ public final class ToolHintOverlay {
 
         // Shape and block.
         Component blockPart;
-        if (p.block() == null) {
+        if (p.shape() == ShapeMode.TERRAIN) {
+            // The terrain brush builds from the ground's own layers (or an off-hand top layer).
+            Component what = Component.translatable(GlyphToolItem.terrainLower(p.held()) ? "hud.glyphwright.terrain_lower" : "hud.glyphwright.terrain_raise");
+            blockPart = p.block() == null ? what.copy().withStyle(ChatFormatting.WHITE)
+                    : Component.translatable("hud.glyphwright.terrain_top", what, p.block().getDescription()).withStyle(ChatFormatting.WHITE);
+        } else if (p.block() == null) {
             blockPart = Component.translatable("hud.glyphwright.no_block").withStyle(ChatFormatting.GRAY);
         } else if (p.free()) {
             blockPart = p.block().getDescription().copy().withStyle(ChatFormatting.WHITE);
@@ -108,10 +113,13 @@ public final class ToolHintOverlay {
             out.add(Component.translatable(key, p.tool().tier().maxBlocks()).withStyle(ChatFormatting.RED));
         } else if (!p.aiming()) {
             out.add(Component.translatable("hud.glyphwright.aim").withStyle(ChatFormatting.GRAY));
-        } else if (p.block() == null && plan.blocksNeeded() > 0) {
+        } else if (p.shape() == ShapeMode.TERRAIN && plan.edits() == 0) {
+            out.add(Component.translatable("hud.glyphwright.terrain_nothing").withStyle(ChatFormatting.GRAY));
+        } else if (p.block() == null && plan.layers() == null && plan.blocksNeeded() > 0) {
             out.add(Component.translatable(p.shape() == ShapeMode.PAINT ? "hud.glyphwright.need_offhand" : "hud.glyphwright.need_block").withStyle(ChatFormatting.RED));
         } else if (p.missingBlocks()) {
-            out.add(Component.translatable("hud.glyphwright.missing", plan.blocksNeeded(), p.affordable())
+            out.add((plan.layers() != null ? Component.translatable("hud.glyphwright.missing_layers")
+                    : Component.translatable("hud.glyphwright.missing", plan.blocksNeeded(), p.affordable()))
                     .withStyle(ChatFormatting.RED));
         } else {
             out.add(Component.translatable("hud.glyphwright.click_build", plan.edits())
@@ -124,10 +132,16 @@ public final class ToolHintOverlay {
                     ModKeys.RADIUS_DOWN.getTranslatedKeyMessage(), ModKeys.RADIUS_UP.getTranslatedKeyMessage())
                     .withStyle(ChatFormatting.GRAY));
         }
+        if (p.shape() == ShapeMode.TERRAIN) {
+            out.add(Component.translatable("hud.glyphwright.terrain_keys", ModKeys.MIRROR.getTranslatedKeyMessage())
+                    .withStyle(ChatFormatting.GRAY));
+        }
         out.add(Component.translatable(p.anchor() == null ? "hud.glyphwright.sneak_undo" : "hud.glyphwright.sneak_clear")
                 .withStyle(ChatFormatting.GRAY));
         out.add(Component.translatable("hud.glyphwright.design_key", ModKeys.DESIGN.getTranslatedKeyMessage(),
                 ModKeys.BOARD.getTranslatedKeyMessage())
+                .withStyle(ChatFormatting.DARK_AQUA));
+        out.add(Component.translatable("hud.glyphwright.menu_key", ModKeys.MENU.getTranslatedKeyMessage())
                 .withStyle(ChatFormatting.DARK_AQUA));
         return out;
     }

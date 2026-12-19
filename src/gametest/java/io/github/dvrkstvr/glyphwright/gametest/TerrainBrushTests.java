@@ -90,4 +90,57 @@ public final class TerrainBrushTests {
         h.assertTrue(plan.problem() == Shapes.Problem.TOO_MANY_BLOCKS, "expected refusal, got " + plan.problem());
         h.succeed();
     }
+
+    /** Grass on three dirt on stone, like vanilla ground. */
+    private static BlockPos layeredGround(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        BlockPos c = ground(h);
+        for (int dx = -6; dx <= 6; dx++) {
+            for (int dz = -6; dz <= 6; dz++) {
+                level.setBlockAndUpdate(c.offset(dx, 0, dz), Blocks.GRASS_BLOCK.defaultBlockState());
+                for (int dy = -3; dy <= -1; dy++) level.setBlockAndUpdate(c.offset(dx, dy, dz), Blocks.DIRT.defaultBlockState());
+            }
+        }
+        return c;
+    }
+
+    @GameTest(template = "empty", batch = "terrain_raise")
+    public static void terrainRaisesALayeredHill(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        BlockPos c = layeredGround(h);
+        Shapes.Plan plan = TerrainBrushes.plan(ShapeMode.TERRAIN, level, c, 4, 10_000, null, STONE_TIER, false, s -> true);
+        h.assertFalse(plan.refused(), "terrain refused: " + plan.problem());
+        h.assertFalse(plan.positions().isEmpty(), "terrain raised nothing");
+        h.assertTrue(plan.layers() != null && plan.layers().keySet().containsAll(plan.positions()), "every fill needs a layer");
+        h.assertTrue(plan.remove().isEmpty(), "raising should not break anything");
+        // The tallest column's top is grass and the block under it is dirt.
+        BlockPos peak = plan.positions().stream().max(java.util.Comparator.comparingInt(BlockPos::getY)).orElseThrow();
+        h.assertTrue(plan.layers().get(peak).is(Blocks.GRASS_BLOCK), "hill top should be grass, got " + plan.layers().get(peak));
+        if (peak.getY() > c.getY() + 1) {
+            h.assertTrue(plan.layers().get(peak.below()).is(Blocks.DIRT), "under the top should be dirt");
+        }
+        for (int i = 1; i < plan.positions().size(); i++) {
+            h.assertTrue(plan.positions().get(i - 1).getY() <= plan.positions().get(i).getY(), "fills should go bottom-up");
+        }
+        // Survival without grass: the top falls back to dirt.
+        Shapes.Plan dirtOnly = TerrainBrushes.plan(ShapeMode.TERRAIN, level, c, 4, 10_000, null, STONE_TIER, false,
+                s -> s.is(Blocks.DIRT));
+        h.assertTrue(dirtOnly.layers() != null && dirtOnly.layers().values().stream().allMatch(s -> s.is(Blocks.DIRT)),
+                "without grass or stone every layer should be dirt");
+        h.succeed();
+    }
+
+    @GameTest(template = "empty", batch = "terrain_dig")
+    public static void terrainDigsAndRegrasses(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        BlockPos c = layeredGround(h);
+        Shapes.Plan plan = TerrainBrushes.plan(ShapeMode.TERRAIN, level, c, 3, 10_000, null, STONE_TIER, true, s -> true);
+        h.assertFalse(plan.refused(), "dig refused: " + plan.problem());
+        h.assertTrue(plan.remove().contains(c), "dig should cut the aimed block");
+        h.assertTrue(plan.positions().isEmpty(), "digging should not fill");
+        h.assertTrue(plan.replace().stream().allMatch(p -> plan.layers().get(p).is(Blocks.GRASS_BLOCK)),
+                "the new floor should be re-grassed");
+        h.assertFalse(plan.replace().isEmpty(), "the dug floor got no grass");
+        h.succeed();
+    }
 }

@@ -11,9 +11,11 @@ import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.common.CommonHooks;
 import net.neoforged.neoforge.common.util.BlockSnapshot;
@@ -43,6 +45,7 @@ final class BuildJob implements Job {
     @Override
     public int tick(ServerLevel level, ServerPlayer player, int budget) {
         int changed = 0;
+        Placement lastPlaced = null;
         while (changed < budget && !remaining.isEmpty()) {
             Placement p = remaining.poll();
             if (!level.isLoaded(p.pos()) || !level.mayInteract(player, p.pos())) continue;
@@ -82,7 +85,14 @@ final class BuildJob implements Job {
             // Broken blocks only come back on undo when nothing was dropped for them (creative).
             BlockState restoreTo = breaks && rules.drops() != EditRules.Drops.NONE ? Blocks.AIR.defaultBlockState() : before;
             done.add(new UndoEntry(p.pos(), restoreTo, p.state(), p.item()));
+            if (!breaks || p.action() == Placement.Action.REPLACE) lastPlaced = p;
             changed++;
+        }
+        // One place sound per tick, not per block: big builds sound like building without a wall of noise.
+        if (lastPlaced != null) {
+            SoundType sound = lastPlaced.state().getSoundType(level, lastPlaced.pos(), player);
+            level.playSound(null, lastPlaced.pos(), sound.getPlaceSound(), SoundSource.BLOCKS,
+                    (sound.getVolume() + 1f) / 2f, sound.getPitch() * 0.8f);
         }
         if (outOfResources) remaining.clear();
         return remaining.isEmpty() ? -1 : changed;
