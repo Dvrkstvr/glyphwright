@@ -31,5 +31,7 @@
   "shape.glyphwright.wall": "Wall",
   "shape.glyphwright.floor": "Floor",
   "shape.glyphwright.box": "Hollow box",
-  "shape.glyphwright.fill": "Solid box"
+  "shape.glyphwright.fill": "Solid box",
+  "message.glyphwright.too_far": "Too far: the start point is too far away for this shape.",
+  "message.glyphwright.not_loaded": "Part of that shape is in unloaded land."
 }

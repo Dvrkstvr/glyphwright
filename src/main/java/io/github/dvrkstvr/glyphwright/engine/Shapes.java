@@ -21,15 +21,43 @@ public final class Shapes {
 
     private Shapes() {}
 
+    /** Why a plan was refused, if it was. */
+    public enum Problem {
+        NONE,
+        /** More spots to fill than the tool may place in one action. */
+        TOO_MANY_BLOCKS,
+        /** The shape covers too much space to even check (start point left far away). */
+        TOO_LARGE_AREA,
+        /** Part of the shape is in chunks that aren't loaded. */
+        NOT_LOADED
+    }
+
     /**
      * The result of planning a shape.
-     * @param positions spots to fill, in build order (empty when {@code tooBig})
-     * @param tooBig the shape needs more than the allowed number of blocks
+     * @param positions spots to fill, in build order (empty when refused)
+     * @param problem why it was refused, or {@link Problem#NONE}
      */
-    public record Plan(List<BlockPos> positions, boolean tooBig) {
-        static Plan over() {
-            return new Plan(List.of(), true);
+    public record Plan(List<BlockPos> positions, Problem problem) {
+        public static Plan refused(Problem problem) {
+            return new Plan(List.of(), problem);
         }
+
+        public boolean refused() {
+            return problem != Problem.NONE;
+        }
+    }
+
+    /** How many spots a tool may scan for one action: generous next to its block limit, never above the hard cap. */
+    public static long scanLimit(int maxBlocks) {
+        return Math.min(MAX_SCAN_VOLUME, Math.max(4096L, maxBlocks * 64L));
+    }
+
+    /** The block-aligned corners of the shape's bounding box, as {min, max}. */
+    public static BlockPos[] bounds(ShapeMode mode, BlockPos a, BlockPos b) {
+        b = effectiveEnd(mode, a, b);
+        return new BlockPos[] {
+                new BlockPos(Math.min(a.getX(), b.getX()), Math.min(a.getY(), b.getY()), Math.min(a.getZ(), b.getZ())),
+                new BlockPos(Math.max(a.getX(), b.getX()), Math.max(a.getY(), b.getY()), Math.max(a.getZ(), b.getZ()))};
     }
 
     /**
@@ -46,15 +74,16 @@ public final class Shapes {
         long scan = switch (mode) {
             case LINE -> Math.max(spanX, Math.max(spanY, spanZ));
             case WALL -> Math.max(spanX, spanZ) * spanY;
-            case FLOOR, FILL, BOX -> spanX * spanY * spanZ;
+            case FLOOR, FILL -> spanX * spanY * spanZ;
+            case BOX -> Math.min(spanX * spanY * spanZ, 2 * (spanX * spanY + spanY * spanZ + spanX * spanZ));
         };
-        if (scan > MAX_SCAN_VOLUME) return Plan.over();
+        if (scan > scanLimit(max)) return Plan.refused(Problem.TOO_LARGE_AREA);
 
         List<BlockPos> out = new ArrayList<>();
         switch (mode) {
             case LINE -> {
                 for (BlockPos p : line(a, b)) {
-                    if (keep.test(p) && !add(out, p, max)) return Plan.over();
+                    if (keep.test(p) && !add(out, p, max)) return Plan.refused(Problem.TOO_MANY_BLOCKS);
                 }
             }
             case WALL -> {
@@ -63,7 +92,7 @@ public final class Shapes {
                 for (int y = minY; y <= maxY; y++) {
                     for (BlockPos g : ground) {
                         BlockPos p = new BlockPos(g.getX(), y, g.getZ());
-                        if (keep.test(p) && !add(out, p, max)) return Plan.over();
+                        if (keep.test(p) && !add(out, p, max)) return Plan.refused(Problem.TOO_MANY_BLOCKS);
                     }
                 }
             }
@@ -71,18 +100,18 @@ public final class Shapes {
                 boolean hollow = mode == ShapeMode.BOX;
                 for (int y = minY; y <= maxY; y++) {
                     for (int z = minZ; z <= maxZ; z++) {
-                        for (int x = minX; x <= maxX; x++) {
-                            if (hollow && x != minX && x != maxX && y != minY && y != maxY && z != minZ && z != maxZ) {
-                                continue;
-                            }
+                        // Inside a hollow box, rows away from the top/bottom/front/back only touch the two side walls.
+                        boolean innerRow = hollow && y != minY && y != maxY && z != minZ && z != maxZ;
+                        int stepToFar = Math.max(1, maxX - minX);
+                        for (int x = minX; x <= maxX; x += innerRow ? stepToFar : 1) {
                             BlockPos p = new BlockPos(x, y, z);
-                            if (keep.test(p) && !add(out, p, max)) return Plan.over();
+                            if (keep.test(p) && !add(out, p, max)) return Plan.refused(Problem.TOO_MANY_BLOCKS);
                         }
                     }
                 }
             }
         }
-        return new Plan(List.copyOf(out), false);
+        return new Plan(List.copyOf(out), Problem.NONE);
     }
 
     /** The far corner the shape really uses: a floor stays at the start point's height. */

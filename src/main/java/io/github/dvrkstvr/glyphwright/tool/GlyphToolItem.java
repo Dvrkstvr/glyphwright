@@ -76,9 +76,13 @@ public class GlyphToolItem extends Item {
             return InteractionResult.FAIL;
         }
         Shapes.Plan shape = plan(ctx.getLevel(), tool, anchor, target);
-        if (shape.tooBig()) {
-            sp.displayClientMessage(Component.translatable("message.glyphwright.too_big", tier.maxBlocks())
-                    .withStyle(ChatFormatting.RED), true);
+        if (shape.refused()) {
+            Component why = switch (shape.problem()) {
+                case TOO_MANY_BLOCKS -> Component.translatable("message.glyphwright.too_big", tier.maxBlocks());
+                case TOO_LARGE_AREA -> Component.translatable("message.glyphwright.too_far");
+                default -> Component.translatable("message.glyphwright.not_loaded");
+            };
+            sp.displayClientMessage(why.copy().withStyle(ChatFormatting.RED), true);
             return InteractionResult.FAIL;
         }
         BlockState state = block.getBlock().defaultBlockState();
@@ -128,8 +132,12 @@ public class GlyphToolItem extends Item {
      * would skip them anyway.
      */
     public Shapes.Plan plan(Level level, ItemStack tool, BlockPos anchor, BlockPos end) {
-        return Shapes.plan(shape(tool), anchor, end, tier.maxBlocks(),
-                pos -> level.getBlockState(pos).canBeReplaced());
+        ShapeMode mode = shape(tool);
+        // Never load or generate chunks just to plan a shape.
+        BlockPos[] box = Shapes.bounds(mode, anchor, end);
+        if (!level.hasChunksAt(box[0], box[1])) return Shapes.Plan.refused(Shapes.Problem.NOT_LOADED);
+        return Shapes.plan(mode, anchor, end, tier.maxBlocks(),
+                pos -> !level.isOutsideBuildHeight(pos) && level.getBlockState(pos).canBeReplaced());
     }
 
     /** Off-hand block wins; otherwise copy the clicked block. */

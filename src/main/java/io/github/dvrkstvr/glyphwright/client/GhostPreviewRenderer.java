@@ -24,6 +24,7 @@ import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
@@ -89,7 +90,7 @@ public final class GhostPreviewRenderer {
         }
 
         PoseStack pose = event.getPoseStack();
-        if (plan.tooBig()) {
+        if (plan.refused()) {
             renderTooBig(mc, pose, event.getCamera().getPosition(), anchor, corner);
             return;
         }
@@ -139,11 +140,10 @@ public final class GhostPreviewRenderer {
 
     /** The block-aligned box spanning both corners. */
     private static AABB bounds(BlockPos a, BlockPos b) {
-        return new AABB(Math.min(a.getX(), b.getX()), Math.min(a.getY(), b.getY()), Math.min(a.getZ(), b.getZ()),
-                Math.max(a.getX(), b.getX()) + 1, Math.max(a.getY(), b.getY()) + 1, Math.max(a.getZ(), b.getZ()) + 1);
+        return AABB.encapsulatingFullBlocks(a, b);
     }
 
-    private record PlanKey(BlockPos anchor, BlockPos end, ShapeMode shape, int max, long tick) {}
+    private record PlanKey(Level level, BlockPos anchor, BlockPos end, ShapeMode shape, int max, long tick) {}
 
     private static PlanKey lastKey;
     private static Shapes.Plan lastPlan;
@@ -153,7 +153,7 @@ public final class GhostPreviewRenderer {
      * changed, and refresh it a few times a second to pick up blocks placed or broken nearby.
      */
     private static Shapes.Plan cachedPlan(Minecraft mc, GlyphToolItem tool, ItemStack held, BlockPos anchor, BlockPos end) {
-        PlanKey key = new PlanKey(anchor, end, GlyphToolItem.shape(held), tool.tier().maxBlocks(),
+        PlanKey key = new PlanKey(mc.level, anchor, end, GlyphToolItem.shape(held), tool.tier().maxBlocks(),
                 mc.level.getGameTime() / 5);
         if (!key.equals(lastKey)) {
             lastPlan = tool.plan(mc.level, held, anchor, end);
