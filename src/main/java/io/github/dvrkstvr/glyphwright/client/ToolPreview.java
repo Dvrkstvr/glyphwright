@@ -140,7 +140,7 @@ public record ToolPreview(GlyphToolItem tool, ItemStack held, ShapeMode shape, @
                 BlockPos center = GlyphToolItem.brushCenter(mc.level, hit, shape, radius);
                 end = center;
                 plan = cachedPlan(mc.level, tool, held, center, center, radius, block, tool.rulesFor(player));
-                box = Shapes.brushBounds(shape, center, radius);
+                box = shape == ShapeMode.TERRAIN ? editBounds(plan, center) : Shapes.brushBounds(shape, center, radius);
             }
         } else if (shape == ShapeMode.SINGLE) {
             if (target != null) {
@@ -156,15 +156,39 @@ public record ToolPreview(GlyphToolItem tool, ItemStack held, ShapeMode shape, @
 
 
         int affordable;
-        if (block == null) {
-            affordable = 0;
-        } else if (player.getAbilities().instabuild || tool.tier() == ToolTier.ASCENDED) {
+        if (player.getAbilities().instabuild || tool.tier() == ToolTier.ASCENDED) {
             affordable = Integer.MAX_VALUE;
+        } else if (plan != null && plan.layers() != null) {
+            affordable = layersAffordable(player, plan) ? Integer.MAX_VALUE : 0;
+        } else if (block == null) {
+            affordable = 0;
         } else {
             affordable = PlayerInventorySource.countUsable(player, block);
         }
         return new ToolPreview(tool, held, shape, anchor, end, plan, block, affordable, target != null,
                 box == null ? null : box[0], box == null ? null : box[1], paste, shortfall, null, false, null);
+    }
+
+    /** The box around what a plan actually touches (the terrain brush's reach is much taller than its hills). */
+    private static BlockPos[] editBounds(Shapes.Plan plan, BlockPos center) {
+        int x0 = center.getX(), y0 = center.getY(), z0 = center.getZ(), x1 = x0, y1 = y0, z1 = z0;
+        for (List<BlockPos> list : List.of(plan.positions(), plan.replace(), plan.remove())) {
+            for (BlockPos p : list) {
+                x0 = Math.min(x0, p.getX()); y0 = Math.min(y0, p.getY()); z0 = Math.min(z0, p.getZ());
+                x1 = Math.max(x1, p.getX()); y1 = Math.max(y1, p.getY()); z1 = Math.max(z1, p.getZ());
+            }
+        }
+        return new BlockPos[] {new BlockPos(x0, y0, z0), new BlockPos(x1, y1, z1)};
+    }
+
+    /** Whether the inventory holds enough of every layer block the terrain brush would use. */
+    private static boolean layersAffordable(LocalPlayer player, Shapes.Plan plan) {
+        java.util.Map<net.minecraft.world.item.Item, Integer> needed = new java.util.HashMap<>();
+        for (BlockState s : plan.layers().values()) needed.merge(s.getBlock().asItem(), 1, Integer::sum);
+        for (var e : needed.entrySet()) {
+            if (PlayerInventorySource.countUsable(player, e.getKey()) < e.getValue()) return false;
+        }
+        return true;
     }
 
     /** Design mode: aim includes ghosts, everything is free, and new ghosts only go where there's nothing yet. */
@@ -335,7 +359,7 @@ public record ToolPreview(GlyphToolItem tool, ItemStack held, ShapeMode shape, @
     }
 
     private record PlanKey(Level level, BlockPos anchor, BlockPos end, ShapeMode shape, int radius, int max,
-                           @Nullable BlockItem block, EditRules rules, long tick) {}
+                           @Nullable BlockItem block, EditRules rules, long tick, boolean lower, int inventory) {}
 
     private static PlanKey lastKey;
     private static Shapes.Plan lastPlan;
@@ -348,9 +372,9 @@ public record ToolPreview(GlyphToolItem tool, ItemStack held, ShapeMode shape, @
                                           int radius, @Nullable BlockItem block, EditRules rules) {
         ShapeMode shape = GlyphToolItem.shape(held);
         PlanKey key = new PlanKey(level, anchor, end, shape, radius, tool.tier().maxBlocks(), block, rules,
-                level.getGameTime() / 5);
+                level.getGameTime() / 5, GlyphToolItem.terrainLower(held), Minecraft.getInstance().player.getInventory().getTimesChanged());
         if (!key.equals(lastKey)) {
-            lastPlan = shape.isBrush() ? tool.brushPlan(level, held, anchor, block, rules) : tool.plan(level, held, anchor, end);
+            lastPlan = shape.isBrush() ? tool.brushPlan(level, Minecraft.getInstance().player, held, anchor, block, rules) : tool.plan(level, held, anchor, end);
             lastKey = key;
         }
         return lastPlan;

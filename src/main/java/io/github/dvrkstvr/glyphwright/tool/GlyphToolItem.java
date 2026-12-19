@@ -127,7 +127,7 @@ public class GlyphToolItem extends Item {
         }
         BlockPos center = brushCenter(level, hit, shape(tool), radius(tool));
         BlockItem block = brushPalette(sp, level.getBlockState(hit.getBlockPos()), shape(tool));
-        Shapes.Plan plan = brushPlan(level, tool, center, block, rulesFor(sp));
+        Shapes.Plan plan = brushPlan(level, sp, tool, center, block, rulesFor(sp));
         if (!submitPlan(sp, tool, plan, block)) return InteractionResult.FAIL;
         // Holding right-click re-fires every few ticks; without a pause, balls stack up towards you.
         sp.getCooldowns().addCooldown(this, BRUSH_COOLDOWN_TICKS);
@@ -218,7 +218,7 @@ public class GlyphToolItem extends Item {
 
     /** Price-check and queue a plan, telling the player why if it's refused. @return true if queued. */
     private boolean submitPlan(ServerPlayer sp, ItemStack tool, Shapes.Plan shape, @Nullable BlockItem block) {
-        if (block == null && shape.blocksNeeded() > 0) {
+        if (block == null && shape.layers() == null && shape.blocksNeeded() > 0) {
             sp.displayClientMessage(Component.translatable("message.glyphwright.no_block"), true);
             return false;
         }
@@ -235,7 +235,17 @@ public class GlyphToolItem extends Item {
         List<Placement> plan = new ArrayList<>(shape.edits());
         BlockState air = Blocks.AIR.defaultBlockState();
         for (BlockPos pos : shape.remove()) plan.add(new Placement(pos, air, null, Placement.Action.REMOVE));
-        if (block != null) {
+        if (shape.layers() != null) {
+            // Terrain brush: each spot has its own layer block (grass, dirt, stone...).
+            for (BlockPos pos : shape.replace()) {
+                BlockState state = shape.layers().get(pos);
+                if (state != null) plan.add(new Placement(pos, state, state.getBlock().asItem(), Placement.Action.REPLACE));
+            }
+            for (BlockPos pos : shape.positions()) {
+                BlockState state = shape.layers().get(pos);
+                if (state != null) plan.add(new Placement(pos, state, state.getBlock().asItem()));
+            }
+        } else if (block != null) {
             BlockState state = block.getBlock().defaultBlockState();
             for (BlockPos pos : shape.replace()) plan.add(new Placement(pos, state, block, Placement.Action.REPLACE));
             for (BlockPos pos : shape.positions()) plan.add(new Placement(pos, state, block));
@@ -254,7 +264,7 @@ public class GlyphToolItem extends Item {
                 1, GlyphwrightConfig.BRUSH_MAX_RADIUS.get());
     }
 
-    private static final int BRUSH_COOLDOWN_TICKS = 8;
+    private static final int BRUSH_COOLDOWN_TICKS = 5;
 
     /**
      * The block the player is looking at within brush range, or null. Same call on client and server.
@@ -286,11 +296,19 @@ public class GlyphToolItem extends Item {
      * What the brush would do around {@code center}. Shared by server and preview.
      * @param block the block it fills or paints with (null: terrain brushes only break)
      */
-    public Shapes.Plan brushPlan(Level level, ItemStack tool, BlockPos center, @Nullable BlockItem block, EditRules rules) {
+    public Shapes.Plan brushPlan(Level level, Player player, ItemStack tool, BlockPos center, @Nullable BlockItem block,
+                                 EditRules rules) {
         ShapeMode mode = shape(tool);
         int r = radius(tool);
         BlockPos[] box = Shapes.brushBounds(mode, center, r);
         if (!level.hasChunksAt(box[0], box[1])) return Shapes.Plan.refused(Shapes.Problem.NOT_LOADED);
+        if (mode == ShapeMode.TERRAIN) {
+            boolean free = player.getAbilities().instabuild || tier == ToolTier.ASCENDED;
+            return TerrainBrushes.plan(mode, level, center, r, tier.maxBlocks(),
+                    block == null ? null : block.getBlock().defaultBlockState(), rules, terrainLower(tool),
+                    state -> free || (state.getBlock().asItem() instanceof BlockItem item
+                            && io.github.dvrkstvr.glyphwright.engine.source.PlayerInventorySource.countUsable(player, item) > 0));
+        }
         if (mode.isTerrain()) {
             return TerrainBrushes.plan(mode, level, center, r, tier.maxBlocks(),
                     block == null ? null : block.getBlock().defaultBlockState(), rules);
@@ -332,9 +350,17 @@ public class GlyphToolItem extends Item {
                 pos -> !level.isOutsideBuildHeight(pos) && level.getBlockState(pos).canBeReplaced());
     }
 
-    /** Paint needs a block in the off hand (painting a surface with itself does nothing); other brushes copy. */
+    /** Terrain brush digs instead of raising. */
+    public static boolean terrainLower(ItemStack tool) {
+        return tool.getOrDefault(ModDataComponents.TERRAIN_LOWER.get(), false);
+    }
+
+    /**
+     * Paint needs a block in the off hand (painting a surface with itself does nothing); the terrain
+     * brush uses the ground's own layers, with an off-hand block as the top layer; other brushes copy.
+     */
     public static @Nullable BlockItem brushPalette(Player player, BlockState clicked, ShapeMode mode) {
-        if (mode == ShapeMode.PAINT) {
+        if (mode == ShapeMode.PAINT || mode == ShapeMode.TERRAIN) {
             return player.getOffhandItem().getItem() instanceof BlockItem offhand ? offhand : null;
         }
         return paletteBlock(player, clicked);

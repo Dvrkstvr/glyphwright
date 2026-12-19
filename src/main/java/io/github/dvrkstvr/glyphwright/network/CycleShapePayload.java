@@ -36,6 +36,13 @@ public record CycleShapePayload(int step) implements CustomPacketPayload {
         ShapeMode next = previous.cycle(step);
         // Move only works on ghosts, so outside Design mode the cycle skips it.
         if (next == ShapeMode.MOVE && !DesignMode.isActive(player)) next = next.cycle(step);
+        setShape(player, held, next);
+    }
+
+    /** Switch the tool to {@code next} (from the scroll or the tool menu). */
+    public static void setShape(ServerPlayer player, ItemStack held, ShapeMode next) {
+        ShapeMode previous = GlyphToolItem.shape(held);
+        if (next == ShapeMode.MOVE && !DesignMode.isActive(player)) return;
         held.set(ModDataComponents.SHAPE.get(), next);
         // Brushes and pastes don't use a start point, and a copy corner is the clicked block while a build
         // corner is the spot in front of it: drop the old one so it can't linger or be reused wrongly.

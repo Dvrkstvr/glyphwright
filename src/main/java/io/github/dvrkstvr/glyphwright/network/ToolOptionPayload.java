@@ -22,13 +22,15 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
  * <ul>
  *   <li>{@link #ADJUST} ([ / ]): brush radius, or paste / array turn</li>
  *   <li>{@link #ADJUST_ALT} (sneak + [ / ]): array copy count</li>
- *   <li>{@link #MIRROR} (\): mirror the paste</li>
+ *   <li>{@link #MIRROR} (\): mirror the paste, or switch the terrain brush between raise and lower</li>
+ *   <li>{@link #SET_SHAPE} (tool menu): switch to the shape whose ordinal is {@code step}</li>
  * </ul>
  */
 public record ToolOptionPayload(int option, int step) implements CustomPacketPayload {
     public static final int ADJUST = 0;
     public static final int ADJUST_ALT = 1;
     public static final int MIRROR = 2;
+    public static final int SET_SHAPE = 3;
 
     public static final Type<ToolOptionPayload> TYPE = new Type<>(Glyphwright.id("tool_option"));
     public static final StreamCodec<ByteBuf, ToolOptionPayload> STREAM_CODEC = StreamCodec.composite(
@@ -46,6 +48,11 @@ public record ToolOptionPayload(int option, int step) implements CustomPacketPay
         if (!(ctx.player() instanceof ServerPlayer player)) return;
         ItemStack held = player.getMainHandItem();
         if (!(held.getItem() instanceof GlyphToolItem)) return;
+        if (payload.option() == SET_SHAPE) {
+            ShapeMode[] all = ShapeMode.values();
+            if (payload.step() >= 0 && payload.step() < all.length) CycleShapePayload.setShape(player, held, all[payload.step()]);
+            return;
+        }
         ShapeMode mode = GlyphToolItem.shape(held);
         int step = Integer.signum(payload.step());
         PasteSettings paste = GlyphToolItem.pasteSettings(held);
@@ -67,6 +74,10 @@ public record ToolOptionPayload(int option, int step) implements CustomPacketPay
             PasteSettings next = paste.flip();
             held.set(ModDataComponents.PASTE.get(), next);
             message = Component.translatable(next.mirror() ? "message.glyphwright.mirror_on" : "message.glyphwright.mirror_off");
+        } else if (mode == ShapeMode.TERRAIN && payload.option() == MIRROR) {
+            boolean lower = !GlyphToolItem.terrainLower(held);
+            held.set(ModDataComponents.TERRAIN_LOWER.get(), lower);
+            message = Component.translatable(lower ? "message.glyphwright.terrain_lower" : "message.glyphwright.terrain_raise");
         }
         if (message != null) player.displayClientMessage(message, true);
     }

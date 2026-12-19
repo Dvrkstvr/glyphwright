@@ -33,6 +33,8 @@ public enum ShapeMode implements StringRepresentable {
     FLATTEN,
     /** Terrain brush: soften bumps and pits by averaging the ground height around each column. */
     SMOOTH,
+    /** Terrain brush: raise (or lower) a natural-looking hill, layered like the ground it grows from. */
+    TERRAIN,
     /** Click two corners to copy the blocks between them into the tool's clipboard (free). */
     COPY,
     /** Click a block to paste the clipboard there, turned and mirrored as set. */
@@ -75,7 +77,7 @@ public enum ShapeMode implements StringRepresentable {
 
     /** Terrain brushes also break or swap existing blocks, not just fill empty space. */
     public boolean isTerrain() {
-        return this == PAINT || this == FLATTEN || this == SMOOTH;
+        return this == PAINT || this == FLATTEN || this == SMOOTH || this == TERRAIN;
     }
 
     public Component displayName() {

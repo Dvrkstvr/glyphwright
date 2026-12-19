@@ -10,7 +10,7 @@ public final class GlyphwrightConfig {
 
     public static final ModConfigSpec.IntValue BLOCKS_PER_TICK = BUILDER
             .comment("How many blocks the build engine may place per player per server tick.")
-            .defineInRange("engine.blocksPerTick", 32, 1, 4096);
+            .defineInRange("engine.placeRate", 256, 1, 4096);
 
     public static final ModConfigSpec.IntValue UNDO_HISTORY = BUILDER
             .comment("How many build actions each player can undo.")

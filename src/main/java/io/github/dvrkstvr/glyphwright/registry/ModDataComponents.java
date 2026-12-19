@@ -63,6 +63,13 @@ public final class ModDataComponents {
                     .networkSynchronized(ByteBufCodecs.registry(Registries.BLOCK))
                     .build());
 
+    /** Terrain brush digs instead of raising. Absent means raise. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Boolean>> TERRAIN_LOWER =
+            REGISTER.register("terrain_lower", () -> DataComponentType.<Boolean>builder()
+                    .persistent(com.mojang.serialization.Codec.BOOL)
+                    .networkSynchronized(net.minecraft.network.codec.ByteBufCodecs.BOOL)
+                    .build());
+
     /** Stored Forge Energy for powered tiers. */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> ENERGY =
             REGISTER.register("energy", () -> DataComponentType.<Integer>builder()

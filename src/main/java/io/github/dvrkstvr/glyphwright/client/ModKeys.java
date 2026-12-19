@@ -44,6 +44,9 @@ public final class ModKeys {
     public static final KeyMapping BOARD = new KeyMapping("key.glyphwright.board",
             KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_U, CATEGORY);
 
+    public static final KeyMapping MENU = new KeyMapping("key.glyphwright.menu",
+            KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_R, CATEGORY);
+
     private ModKeys() {}
 
     @EventBusSubscriber(modid = Glyphwright.MOD_ID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
@@ -59,6 +62,7 @@ public final class ModKeys {
             event.register(PICKER);
             event.register(DESIGN_UNDO);
             event.register(BOARD);
+            event.register(MENU);
         }
     }
 
@@ -96,8 +100,11 @@ public final class ModKeys {
                     PacketDistributor.sendToServer(new DesignActionPayload(DesignActionPayload.UNDO, BlockPos.ZERO, Direction.UP, 0, 0, 0));
                 }
             }
+            while (MENU.consumeClick()) {
+                if (holding && mc.screen == null) mc.setScreen(new ToolMenuScreen());
+            }
             while (MIRROR.consumeClick()) {
-                if (mode == ShapeMode.PASTE || mode == ShapeMode.ARRAY) {
+                if (mode == ShapeMode.PASTE || mode == ShapeMode.ARRAY || mode == ShapeMode.TERRAIN) {
                     PacketDistributor.sendToServer(new ToolOptionPayload(ToolOptionPayload.MIRROR, 1));
                 }
             }
