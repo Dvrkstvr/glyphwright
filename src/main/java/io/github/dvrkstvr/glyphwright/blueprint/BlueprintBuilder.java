@@ -25,7 +25,11 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -88,12 +92,14 @@ public final class BlueprintBuilder {
      */
     public static Plan plan(Player player, Level level, Function<BlockPos, BlockState> ghosts, BlockPos start, int max,
                             boolean free) {
-        List<BlockPos> area = connected(level, ghosts, start, max);
+        // Look further than the limit so ghosts you can't pay for don't use up the click's budget.
+        List<BlockPos> area = connected(level, ghosts, start, free ? max : Math.min(max * 4, max + 4096));
         Map<Item, Integer> left = new HashMap<>();
         List<Placement> out = new ArrayList<>(area.size());
         Item shortItem = null;
         int shortBy = 0;
         for (BlockPos p : area) {
+            if (out.size() >= max) break;
             BlockState state = ghosts.apply(p);
             Item item = Clipboard.itemFor(state);
             if (item == null) continue;
@@ -123,11 +129,11 @@ public final class BlueprintBuilder {
         if (DesignMode.isActive(sp)) return;
         ItemStack held = sp.getMainHandItem();
         if (!(held.getItem() instanceof GlyphToolItem tool)) return;
+        if (sp.isSpectator() || !sp.isAlive() || !sp.mayBuild()) return;
         long now = sp.serverLevel().getGameTime();
         Long last = LAST_CLICK.get(sp.getUUID());
         if (last != null && now >= last && now - last < CLICK_INTERVAL) return;
-        LAST_CLICK.put(sp.getUUID(), now);
-        if (!sp.canInteractWithBlock(pos, 1.0)) return;
+        if (!sp.canInteractWithBlock(pos, 1.0) || !inSight(sp, pos)) return;
 
         Blueprint bp = DesignMode.blueprint(sp);
         Plan plan = plan(sp, sp.level(), bp::get, pos, tool.tier().maxBlocks(), freeFor(sp, tool));
@@ -138,6 +144,7 @@ public final class BlueprintBuilder {
             }
             return;
         }
+        LAST_CLICK.put(sp.getUUID(), now);
         Component refusal = BuildEngine.submit(sp, held, plan.placements(), tool.sourceFor(sp), tool.costFor(sp), tool.rulesFor(sp));
         if (refusal != null) {
             sp.displayClientMessage(refusal.copy().withStyle(ChatFormatting.RED), true);
@@ -149,6 +156,14 @@ public final class BlueprintBuilder {
         } else {
             sp.displayClientMessage(Component.translatable("message.glyphwright.build_ghosts", plan.placements().size()), true);
         }
+    }
+
+    /** Nothing real between your eyes and the ghost (ghosts sit in empty space, so the ray must reach it). */
+    private static boolean inSight(ServerPlayer sp, BlockPos pos) {
+        Vec3 eye = sp.getEyePosition();
+        BlockHitResult hit = sp.level().clip(new ClipContext(eye, Vec3.atCenterOf(pos), ClipContext.Block.COLLIDER,
+                ClipContext.Fluid.NONE, sp));
+        return hit.getType() == HitResult.Type.MISS || hit.getBlockPos().equals(pos);
     }
 
     public static void forget(UUID player) {

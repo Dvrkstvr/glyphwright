@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.dvrkstvr.glyphwright.blueprint;
 
+import io.github.dvrkstvr.glyphwright.engine.Clipboard;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -94,7 +95,9 @@ public final class Blueprint {
         int n = Math.min(Math.min(positions.length, ids.length), max);
         for (int i = 0; i < n; i++) {
             if (ids[i] < 0 || ids[i] >= palette.size()) continue;
-            out.set(BlockPos.of(positions[i]), palette.get(ids[i]));
+            // Same cleanup as a copy, so an edited or old save can't hold ghosts worth more than they cost.
+            BlockState clean = Clipboard.sanitize(palette.get(ids[i]));
+            if (clean != null) out.set(BlockPos.of(positions[i]), clean);
         }
         return out;
     }

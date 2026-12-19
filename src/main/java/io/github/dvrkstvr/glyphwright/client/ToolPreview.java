@@ -85,7 +85,8 @@ public record ToolPreview(GlyphToolItem tool, ItemStack held, ShapeMode shape, @
                 BlockState ghost = ClientBlueprint.get(at);
                 if (ghost != null && BlueprintBuilder.unbuilt(mc.level, at, ghost)) {
                     BlueprintBuilder.Plan build = (BlueprintBuilder.Plan) cachedDesign(
-                            new DesignKey(mc.level, at, null, shape, null, null, null, -1, tool.tier().maxBlocks()),
+                            new DesignKey(mc.level, at, null, shape, null, player.getInventory().getTimesChanged(),
+                                    BlueprintBuilder.freeFor(player, tool), -1, tool.tier().maxBlocks()),
                             () -> BlueprintBuilder.plan(player, mc.level, ClientBlueprint::get, at, tool.tier().maxBlocks(),
                                     BlueprintBuilder.freeFor(player, tool)));
                     BlockItem item = ghost.getBlock().asItem() instanceof BlockItem bi ? bi : null;

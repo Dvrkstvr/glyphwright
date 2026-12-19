@@ -60,8 +60,7 @@ public final class BlueprintRenderer {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null || ClientBlueprint.ghosts().isEmpty()) return;
-        boolean holding = mc.player.getMainHandItem().getItem() instanceof GlyphToolItem
-                || mc.player.getOffhandItem().getItem() instanceof GlyphToolItem;
+        boolean holding = mc.player.getMainHandItem().getItem() instanceof GlyphToolItem;
         if (!holding && !ClientBlueprint.designActive()) return;
 
         long tick = mc.level.getGameTime() / 10;
@@ -96,12 +95,10 @@ public final class BlueprintRenderer {
         float pt = mc.getTimer().getGameTimeDeltaPartialTick(true);
         DesignRaycast.Hit aim = ClientBlueprint.designActive() ? DesignRaycast.pick(mc.player, pt)
                 : holding ? DesignRaycast.pick(mc.player, pt, mc.player.blockInteractionRange()) : null;
-        {
-            if (aim != null && aim.ghost()) {
-                VertexConsumer lines = buffers.getBuffer(RenderType.lines());
-                LevelRenderer.renderLineBox(pose, lines, new AABB(aim.hit().getBlockPos()).inflate(0.003), 0.1f, 0.1f, 0.15f, 0.8f);
-                buffers.endBatch(RenderType.lines());
-            }
+        if (aim != null && aim.ghost()) {
+            VertexConsumer lines = buffers.getBuffer(RenderType.lines());
+            LevelRenderer.renderLineBox(pose, lines, new AABB(aim.hit().getBlockPos()).inflate(0.003), 0.1f, 0.1f, 0.15f, 0.8f);
+            buffers.endBatch(RenderType.lines());
         }
         pose.popPose();
     }
