@@ -33,5 +33,17 @@
   "shape.glyphwright.box": "Hollow box",
   "shape.glyphwright.fill": "Solid box",
   "message.glyphwright.too_far": "Too far: the start point is too far away for this shape.",
-  "message.glyphwright.not_loaded": "Part of that shape is in unloaded land."
+  "message.glyphwright.not_loaded": "Part of that shape is in unloaded land.",
+  "hud.glyphwright.no_block": "no block: hold one in your off hand",
+  "hud.glyphwright.block_count": "%s ×%s",
+  "hud.glyphwright.click_set_start": "Right-click a block: set start point",
+  "hud.glyphwright.click_build": "Right-click: build %s blocks",
+  "hud.glyphwright.missing": "Needs %s blocks, you have %s",
+  "hud.glyphwright.need_block": "Aim at a block or hold one in your off hand",
+  "hud.glyphwright.too_many": "Too big: this tool places at most %s blocks",
+  "hud.glyphwright.too_far": "Too far from the start point",
+  "hud.glyphwright.not_loaded": "Part of the shape is in unloaded land",
+  "hud.glyphwright.sneak_undo": "Sneak+scroll: shape · Sneak+right-click: undo",
+  "hud.glyphwright.sneak_clear": "Sneak+scroll: shape · Sneak+right-click: clear start",
+  "hud.glyphwright.aim": "Aim at a block to build"
 }

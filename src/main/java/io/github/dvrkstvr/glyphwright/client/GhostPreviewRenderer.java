@@ -6,13 +6,9 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import io.github.dvrkstvr.glyphwright.Glyphwright;
 import io.github.dvrkstvr.glyphwright.engine.ShapeMode;
 import io.github.dvrkstvr.glyphwright.engine.Shapes;
-import io.github.dvrkstvr.glyphwright.engine.source.PlayerInventorySource;
-import io.github.dvrkstvr.glyphwright.registry.ModDataComponents;
 import io.github.dvrkstvr.glyphwright.tool.GlyphToolItem;
-import io.github.dvrkstvr.glyphwright.tool.ToolTier;
 import java.util.List;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -22,14 +18,11 @@ import net.minecraft.client.renderer.block.BlockRenderDispatcher;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.core.BlockPos;
-import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -56,38 +49,17 @@ public final class GhostPreviewRenderer {
     public static void onRenderLevel(RenderLevelStageEvent event) {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) return;
         Minecraft mc = Minecraft.getInstance();
-        LocalPlayer player = mc.player;
-        if (player == null || mc.level == null) return;
+        ToolPreview preview = ToolPreview.current(mc);
+        if (preview == null || preview.plan() == null) return;
 
-        ItemStack held = player.getMainHandItem();
-        if (!(held.getItem() instanceof GlyphToolItem tool)) return;
-        BlockPos anchor = held.get(ModDataComponents.ANCHOR.get());
-        if (anchor == null) return;
-
-        BlockState clicked = null;
-        BlockPos end = anchor;
-        if (mc.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK) {
-            clicked = mc.level.getBlockState(hit.getBlockPos());
-            end = GlyphToolItem.targetFor(mc.level, hit.getBlockPos(), hit.getDirection());
-        }
-        Shapes.Plan plan = cachedPlan(mc, tool, held, anchor, end);
-        BlockPos corner = Shapes.effectiveEnd(GlyphToolItem.shape(held), anchor, end);
+        BlockPos anchor = preview.anchor();
+        BlockPos end = preview.end();
+        Shapes.Plan plan = preview.plan();
+        ItemStack held = preview.held();
+        BlockPos corner = Shapes.effectiveEnd(preview.shape(), anchor, end);
         List<BlockPos> ghosts = plan.positions();
-
-        // Same palette rule as the server: off-hand block, else the block you are looking at.
-        BlockItem block = clicked != null
-                ? GlyphToolItem.paletteBlock(player, clicked)
-                : player.getOffhandItem().getItem() instanceof BlockItem offhand ? offhand : null;
-        BlockState state = block != null ? block.getBlock().defaultBlockState() : null;
-
-        int affordable;
-        if (block == null) {
-            affordable = 0;
-        } else if (player.getAbilities().instabuild || tool.tier() == ToolTier.CREATIVE) {
-            affordable = Integer.MAX_VALUE;
-        } else {
-            affordable = PlayerInventorySource.countUsable(player, block);
-        }
+        BlockState state = preview.block() != null ? preview.block().getBlock().defaultBlockState() : null;
+        int affordable = preview.affordable();
 
         PoseStack pose = event.getPoseStack();
         if (plan.refused()) {
@@ -141,25 +113,6 @@ public final class GhostPreviewRenderer {
     /** The block-aligned box spanning both corners. */
     private static AABB bounds(BlockPos a, BlockPos b) {
         return AABB.encapsulatingFullBlocks(a, b);
-    }
-
-    private record PlanKey(Level level, BlockPos anchor, BlockPos end, ShapeMode shape, int max, long tick) {}
-
-    private static PlanKey lastKey;
-    private static Shapes.Plan lastPlan;
-
-    /**
-     * Planning a big box reads many block states, so reuse the plan while nothing that shapes it
-     * changed, and refresh it a few times a second to pick up blocks placed or broken nearby.
-     */
-    private static Shapes.Plan cachedPlan(Minecraft mc, GlyphToolItem tool, ItemStack held, BlockPos anchor, BlockPos end) {
-        PlanKey key = new PlanKey(mc.level, anchor, end, GlyphToolItem.shape(held), tool.tier().maxBlocks(),
-                mc.level.getGameTime() / 5);
-        if (!key.equals(lastKey)) {
-            lastPlan = tool.plan(mc.level, held, anchor, end);
-            lastKey = key;
-        }
-        return lastPlan;
     }
 
     private static void renderGhostModels(Minecraft mc, PoseStack pose, MultiBufferSource.BufferSource buffers,
