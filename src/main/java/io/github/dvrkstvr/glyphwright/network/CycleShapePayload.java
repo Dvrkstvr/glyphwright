@@ -32,6 +32,8 @@ public record CycleShapePayload(int step) implements CustomPacketPayload {
         if (!(held.getItem() instanceof GlyphToolItem)) return;
         ShapeMode next = GlyphToolItem.shape(held).cycle(Integer.signum(payload.step()));
         held.set(ModDataComponents.SHAPE.get(), next);
+        // Brushes don't use a start point; drop it so it can't linger invisibly.
+        if (next.isBrush()) held.remove(ModDataComponents.ANCHOR.get());
         player.displayClientMessage(Component.translatable("message.glyphwright.shape", next.displayName()), true);
     }
 }

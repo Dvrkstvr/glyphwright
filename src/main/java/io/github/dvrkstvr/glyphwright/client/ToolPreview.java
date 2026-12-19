@@ -28,10 +28,12 @@ import org.jetbrains.annotations.Nullable;
  * @param block      the block that would be placed, or null if there is none
  * @param affordable how many of that block the player can use ({@link Integer#MAX_VALUE} when free)
  * @param aiming     the crosshair is on a block, so a right-click would actually do something
+ * @param boxMin     bounding box corner of the planned shape (null without a plan)
+ * @param boxMax     opposite bounding box corner
  */
 public record ToolPreview(GlyphToolItem tool, ItemStack held, ShapeMode shape, @Nullable BlockPos anchor,
                           @Nullable BlockPos end, @Nullable Shapes.Plan plan, @Nullable BlockItem block,
-                          int affordable, boolean aiming) {
+                          int affordable, boolean aiming, @Nullable BlockPos boxMin, @Nullable BlockPos boxMax) {
 
     public boolean free() {
         return affordable == Integer.MAX_VALUE;
@@ -49,15 +51,33 @@ public record ToolPreview(GlyphToolItem tool, ItemStack held, ShapeMode shape, @
         ItemStack held = player.getMainHandItem();
         if (!(held.getItem() instanceof GlyphToolItem tool)) return null;
 
-        BlockPos anchor = held.get(ModDataComponents.ANCHOR.get());
-        BlockState clicked = null;
-        BlockPos target = null;
-        if (mc.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK) {
-            clicked = mc.level.getBlockState(hit.getBlockPos());
-            target = GlyphToolItem.targetFor(mc.level, hit.getBlockPos(), hit.getDirection());
+        ShapeMode shape = GlyphToolItem.shape(held);
+        BlockPos anchor = shape.isBrush() ? null : held.get(ModDataComponents.ANCHOR.get());
+        BlockHitResult hit = null;
+        if (shape.isBrush()) {
+            hit = GlyphToolItem.brushHit(player, mc.getTimer().getGameTimeDeltaPartialTick(true));
+        } else if (mc.hitResult instanceof BlockHitResult h && h.getType() == HitResult.Type.BLOCK) {
+            hit = h;
         }
-        BlockPos end = anchor == null ? target : target != null ? target : anchor;
-        Shapes.Plan plan = anchor == null ? null : cachedPlan(mc.level, tool, held, anchor, end);
+        BlockState clicked = hit == null ? null : mc.level.getBlockState(hit.getBlockPos());
+        BlockPos target = hit == null ? null : GlyphToolItem.targetFor(mc.level, hit.getBlockPos(), hit.getDirection());
+
+        BlockPos end = null;
+        Shapes.Plan plan = null;
+        BlockPos[] box = null;
+        if (shape.isBrush()) {
+            if (hit != null) {
+                int radius = GlyphToolItem.radius(held);
+                BlockPos center = GlyphToolItem.brushCenter(mc.level, hit, shape, radius);
+                end = center;
+                plan = cachedPlan(mc.level, tool, held, center, center, radius);
+                box = Shapes.brushBounds(shape, center, radius);
+            }
+        } else if (anchor != null) {
+            end = target != null ? target : anchor;
+            plan = cachedPlan(mc.level, tool, held, anchor, end, 0);
+            box = Shapes.bounds(shape, anchor, end);
+        }
 
         // Same palette rule as the server: off-hand block, else the block you are looking at.
         BlockItem block = clicked != null
@@ -72,11 +92,11 @@ public record ToolPreview(GlyphToolItem tool, ItemStack held, ShapeMode shape, @
         } else {
             affordable = PlayerInventorySource.countUsable(player, block);
         }
-        return new ToolPreview(tool, held, GlyphToolItem.shape(held), anchor, end, plan, block, affordable,
-                target != null);
+        return new ToolPreview(tool, held, shape, anchor, end, plan, block, affordable, target != null,
+                box == null ? null : box[0], box == null ? null : box[1]);
     }
 
-    private record PlanKey(Level level, BlockPos anchor, BlockPos end, ShapeMode shape, int max, long tick) {}
+    private record PlanKey(Level level, BlockPos anchor, BlockPos end, ShapeMode shape, int radius, int max, long tick) {}
 
     private static PlanKey lastKey;
     private static Shapes.Plan lastPlan;
@@ -85,11 +105,12 @@ public record ToolPreview(GlyphToolItem tool, ItemStack held, ShapeMode shape, @
      * Planning a big box reads many block states, so reuse the plan while nothing that shapes it
      * changed, and refresh it a few times a second to pick up blocks placed or broken nearby.
      */
-    private static Shapes.Plan cachedPlan(Level level, GlyphToolItem tool, ItemStack held, BlockPos anchor, BlockPos end) {
-        PlanKey key = new PlanKey(level, anchor, end, GlyphToolItem.shape(held), tool.tier().maxBlocks(),
-                level.getGameTime() / 5);
+    private static Shapes.Plan cachedPlan(Level level, GlyphToolItem tool, ItemStack held, BlockPos anchor, BlockPos end,
+                                          int radius) {
+        ShapeMode shape = GlyphToolItem.shape(held);
+        PlanKey key = new PlanKey(level, anchor, end, shape, radius, tool.tier().maxBlocks(), level.getGameTime() / 5);
         if (!key.equals(lastKey)) {
-            lastPlan = tool.plan(level, held, anchor, end);
+            lastPlan = shape.isBrush() ? tool.brushPlan(level, held, anchor) : tool.plan(level, held, anchor, end);
             lastKey = key;
         }
         return lastPlan;

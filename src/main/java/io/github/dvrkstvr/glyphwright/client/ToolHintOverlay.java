@@ -4,6 +4,7 @@ package io.github.dvrkstvr.glyphwright.client;
 import io.github.dvrkstvr.glyphwright.Glyphwright;
 import io.github.dvrkstvr.glyphwright.GlyphwrightClientConfig;
 import io.github.dvrkstvr.glyphwright.engine.Shapes;
+import io.github.dvrkstvr.glyphwright.tool.GlyphToolItem;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.ChatFormatting;
@@ -70,14 +71,19 @@ public final class ToolHintOverlay {
             blockPart = Component.translatable("hud.glyphwright.block_count", p.block().getDescription(), p.affordable())
                     .withStyle(ChatFormatting.WHITE);
         }
+        Component shapePart = p.shape().isBrush()
+                ? Component.translatable("hud.glyphwright.brush", p.shape().displayName(), GlyphToolItem.radius(p.held()))
+                : p.shape().displayName();
         out.add(Component.empty()
-                .append(p.shape().displayName().copy().withStyle(ChatFormatting.GOLD))
+                .append(shapePart.copy().withStyle(ChatFormatting.GOLD))
                 .append(Component.literal(" · ").withStyle(ChatFormatting.DARK_GRAY))
                 .append(blockPart));
 
         // What the next right-click does.
         Shapes.Plan plan = p.plan();
-        if (plan == null) {
+        if (plan == null && p.shape().isBrush()) {
+            out.add(Component.translatable("hud.glyphwright.out_of_range").withStyle(ChatFormatting.GRAY));
+        } else if (plan == null) {
             out.add(Component.translatable("hud.glyphwright.click_set_start").withStyle(ChatFormatting.AQUA));
         } else if (plan.refused()) {
             String key = switch (plan.problem()) {
@@ -99,6 +105,11 @@ public final class ToolHintOverlay {
         }
 
         // Sneak controls.
+        if (p.shape().isBrush()) {
+            out.add(Component.translatable("hud.glyphwright.radius_keys",
+                    ModKeys.RADIUS_DOWN.getTranslatedKeyMessage(), ModKeys.RADIUS_UP.getTranslatedKeyMessage())
+                    .withStyle(ChatFormatting.GRAY));
+        }
         out.add(Component.translatable(p.anchor() == null ? "hud.glyphwright.sneak_undo" : "hud.glyphwright.sneak_clear")
                 .withStyle(ChatFormatting.GRAY));
         return out;

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.dvrkstvr.glyphwright.tool;
 
+import io.github.dvrkstvr.glyphwright.GlyphwrightConfig;
 import io.github.dvrkstvr.glyphwright.engine.BuildEngine;
 import io.github.dvrkstvr.glyphwright.engine.Placement;
 import io.github.dvrkstvr.glyphwright.engine.ShapeMode;
@@ -16,6 +17,10 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Mth;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.InteractionResultHolder;
@@ -62,6 +67,7 @@ public class GlyphToolItem extends Item {
         if (!(player instanceof ServerPlayer sp)) return InteractionResult.SUCCESS;
 
         ItemStack tool = ctx.getItemInHand();
+        if (shape(tool).isBrush()) return brushUse(sp, tool);
         BlockPos target = targetFor(ctx.getLevel(), ctx.getClickedPos(), ctx.getClickedFace());
         BlockPos anchor = tool.get(ModDataComponents.ANCHOR.get());
         if (anchor == null) {
@@ -71,30 +77,7 @@ public class GlyphToolItem extends Item {
         }
 
         BlockItem block = paletteBlock(sp, ctx.getLevel().getBlockState(ctx.getClickedPos()));
-        if (block == null) {
-            sp.displayClientMessage(Component.translatable("message.glyphwright.no_block"), true);
-            return InteractionResult.FAIL;
-        }
-        Shapes.Plan shape = plan(ctx.getLevel(), tool, anchor, target);
-        if (shape.refused()) {
-            Component why = switch (shape.problem()) {
-                case TOO_MANY_BLOCKS -> Component.translatable("message.glyphwright.too_big", tier.maxBlocks());
-                case TOO_LARGE_AREA -> Component.translatable("message.glyphwright.too_far");
-                default -> Component.translatable("message.glyphwright.not_loaded");
-            };
-            sp.displayClientMessage(why.copy().withStyle(ChatFormatting.RED), true);
-            return InteractionResult.FAIL;
-        }
-        BlockState state = block.getBlock().defaultBlockState();
-        List<Placement> plan = shape.positions().stream()
-                .map(pos -> new Placement(pos, state, block))
-                .toList();
-
-        Component refusal = BuildEngine.submit(sp, tool, plan, sourceFor(sp), costFor(sp));
-        if (refusal != null) {
-            sp.displayClientMessage(refusal.copy().withStyle(ChatFormatting.RED), true);
-            return InteractionResult.FAIL;
-        }
+        if (!submitPlan(sp, tool, plan(ctx.getLevel(), tool, anchor, target), block)) return InteractionResult.FAIL;
         tool.remove(ModDataComponents.ANCHOR.get());
         return InteractionResult.CONSUME;
     }
@@ -102,9 +85,100 @@ public class GlyphToolItem extends Item {
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
-        if (!player.isShiftKeyDown()) return InteractionResultHolder.pass(stack);
+        if (!player.isShiftKeyDown()) {
+            // Brushes reach past normal block reach, so a click "in the air" can still paint far away.
+            if (!shape(stack).isBrush() || hand != InteractionHand.MAIN_HAND) return InteractionResultHolder.pass(stack);
+            if (!(player instanceof ServerPlayer sp)) return InteractionResultHolder.success(stack);
+            return new InteractionResultHolder<>(brushUse(sp, stack), stack);
+        }
         InteractionResult result = sneakUse(level, player, stack);
         return new InteractionResultHolder<>(result, stack);
+    }
+
+    /** Brush click: build the brush shape where the player is looking, up to brush range away. */
+    private InteractionResult brushUse(ServerPlayer sp, ItemStack tool) {
+        Level level = sp.level();
+        BlockHitResult hit = brushHit(sp, 1f);
+        if (hit == null) {
+            sp.displayClientMessage(Component.translatable("message.glyphwright.out_of_range"), true);
+            return InteractionResult.FAIL;
+        }
+        BlockPos center = brushCenter(level, hit, shape(tool), radius(tool));
+        BlockItem block = paletteBlock(sp, level.getBlockState(hit.getBlockPos()));
+        if (!submitPlan(sp, tool, brushPlan(level, tool, center), block)) return InteractionResult.FAIL;
+        // Holding right-click re-fires every few ticks; without a pause, balls stack up towards you.
+        sp.getCooldowns().addCooldown(this, BRUSH_COOLDOWN_TICKS);
+        return InteractionResult.CONSUME;
+    }
+
+    /** Price-check and queue a plan, telling the player why if it's refused. @return true if queued. */
+    private boolean submitPlan(ServerPlayer sp, ItemStack tool, Shapes.Plan shape, @Nullable BlockItem block) {
+        if (block == null) {
+            sp.displayClientMessage(Component.translatable("message.glyphwright.no_block"), true);
+            return false;
+        }
+        if (shape.refused()) {
+            Component why = switch (shape.problem()) {
+                case TOO_MANY_BLOCKS -> Component.translatable("message.glyphwright.too_big", tier.maxBlocks());
+                case TOO_LARGE_AREA -> Component.translatable("message.glyphwright.too_far");
+                default -> Component.translatable("message.glyphwright.not_loaded");
+            };
+            sp.displayClientMessage(why.copy().withStyle(ChatFormatting.RED), true);
+            return false;
+        }
+        BlockState state = block.getBlock().defaultBlockState();
+        List<Placement> plan = shape.positions().stream()
+                .map(pos -> new Placement(pos, state, block))
+                .toList();
+        Component refusal = BuildEngine.submit(sp, tool, plan, sourceFor(sp), costFor(sp));
+        if (refusal != null) {
+            sp.displayClientMessage(refusal.copy().withStyle(ChatFormatting.RED), true);
+            return false;
+        }
+        return true;
+    }
+
+    /** The brush radius on this tool, clamped to what the server allows. */
+    public static int radius(ItemStack tool) {
+        return Mth.clamp(tool.getOrDefault(ModDataComponents.BRUSH_RADIUS.get(), ModDataComponents.DEFAULT_RADIUS),
+                1, GlyphwrightConfig.BRUSH_MAX_RADIUS.get());
+    }
+
+    private static final int BRUSH_COOLDOWN_TICKS = 8;
+
+    /**
+     * The block the player is looking at within brush range, or null. Same call on client and server.
+     * The ray is shortened until every chunk it crosses is loaded, so a click never loads terrain.
+     */
+    public static @Nullable BlockHitResult brushHit(Player player, float partialTick) {
+        Level level = player.level();
+        Vec3 eye = player.getEyePosition(partialTick);
+        Vec3 look = player.getViewVector(partialTick);
+        double range = GlyphwrightConfig.BRUSH_RANGE.get();
+        while (range > 4 && !level.hasChunksAt(BlockPos.containing(eye), BlockPos.containing(eye.add(look.scale(range))))) {
+            range /= 2;
+        }
+        HitResult hit = player.pick(range, partialTick, false);
+        return hit instanceof BlockHitResult block && hit.getType() == HitResult.Type.BLOCK ? block : null;
+    }
+
+    /**
+     * Where a brush is centred for this hit. A ball is pushed out from the face so it rests against
+     * the surface instead of swallowing it; a dome sits on the spot in front of the face.
+     */
+    public static BlockPos brushCenter(Level level, BlockHitResult hit, ShapeMode mode, int radius) {
+        BlockPos front = targetFor(level, hit.getBlockPos(), hit.getDirection());
+        return mode == ShapeMode.BALL ? front.relative(hit.getDirection(), radius) : front;
+    }
+
+    /** Every spot the brush would fill around {@code center}. Shared by server and preview. */
+    public Shapes.Plan brushPlan(Level level, ItemStack tool, BlockPos center) {
+        ShapeMode mode = shape(tool);
+        int r = radius(tool);
+        BlockPos[] box = Shapes.brushBounds(mode, center, r);
+        if (!level.hasChunksAt(box[0], box[1])) return Shapes.Plan.refused(Shapes.Problem.NOT_LOADED);
+        return Shapes.brush(mode, center, r, tier.maxBlocks(),
+                pos -> !level.isOutsideBuildHeight(pos) && level.getBlockState(pos).canBeReplaced());
     }
 
     private InteractionResult sneakUse(Level level, Player player, ItemStack tool) {
@@ -161,6 +235,9 @@ public class GlyphToolItem extends Item {
         tooltip.add(Component.translatable(key).withStyle(ChatFormatting.GRAY));
         tooltip.add(Component.translatable("tooltip.glyphwright.shape", shape(stack).displayName())
                 .withStyle(ChatFormatting.GOLD));
+        if (shape(stack).isBrush()) {
+            tooltip.add(Component.translatable("tooltip.glyphwright.radius", radius(stack)).withStyle(ChatFormatting.GOLD));
+        }
         tooltip.add(Component.translatable("tooltip.glyphwright.max_blocks", tier.maxBlocks())
                 .withStyle(ChatFormatting.DARK_GRAY));
         if (tier == ToolTier.ARCANE) {

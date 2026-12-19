@@ -56,14 +56,14 @@ public final class GhostPreviewRenderer {
         BlockPos end = preview.end();
         Shapes.Plan plan = preview.plan();
         ItemStack held = preview.held();
-        BlockPos corner = Shapes.effectiveEnd(preview.shape(), anchor, end);
+        AABB box = AABB.encapsulatingFullBlocks(preview.boxMin(), preview.boxMax()).inflate(0.004);
         List<BlockPos> ghosts = plan.positions();
         BlockState state = preview.block() != null ? preview.block().getBlock().defaultBlockState() : null;
         int affordable = preview.affordable();
 
         PoseStack pose = event.getPoseStack();
         if (plan.refused()) {
-            renderTooBig(mc, pose, event.getCamera().getPosition(), anchor, corner);
+            renderTooBig(mc, pose, event.getCamera().getPosition(), box);
             return;
         }
         Vec3 cam = event.getCamera().getPosition();
@@ -80,8 +80,8 @@ public final class GhostPreviewRenderer {
 
         VertexConsumer lines = buffers.getBuffer(RenderType.lines());
         float br = missing ? 1f : 0.35f, bg = missing ? 0.25f : 0.85f, bb = missing ? 0.25f : 1f;
-        if (GlyphToolItem.shape(held) != ShapeMode.LINE) {
-            LevelRenderer.renderLineBox(pose, lines, bounds(anchor, corner).inflate(0.004), br, bg, bb, 0.9f);
+        if (preview.shape() != ShapeMode.LINE) {
+            LevelRenderer.renderLineBox(pose, lines, box, br, bg, bb, 0.9f);
         }
         // Per-block outlines help on small builds but turn into noise (and cost frames) on big ones.
         if (ghosts.size() <= MAX_OUTLINED_GHOSTS) for (BlockPos pos : ghosts) {
@@ -91,7 +91,7 @@ public final class GhostPreviewRenderer {
             float b = missing ? 0.25f : 1f;
             LevelRenderer.renderLineBox(pose, lines, new AABB(pos).inflate(0.002), r, g, b, isAnchor ? 0.9f : 0.5f);
         }
-        if (ghosts.isEmpty()) {
+        if (ghosts.isEmpty() && anchor != null) {
             LevelRenderer.renderLineBox(pose, lines, new AABB(anchor).deflate(0.002), 1f, 0.8f, 1f, 0.9f);
         }
 
@@ -100,11 +100,11 @@ public final class GhostPreviewRenderer {
     }
 
     /** The shape is over the tool's limit: just outline its bounds in red. */
-    private static void renderTooBig(Minecraft mc, PoseStack pose, Vec3 cam, BlockPos anchor, BlockPos end) {
+    private static void renderTooBig(Minecraft mc, PoseStack pose, Vec3 cam, AABB box) {
         MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
         pose.pushPose();
         pose.translate(-cam.x, -cam.y, -cam.z);
-        LevelRenderer.renderLineBox(pose, buffers.getBuffer(RenderType.lines()), bounds(anchor, end).inflate(0.004),
+        LevelRenderer.renderLineBox(pose, buffers.getBuffer(RenderType.lines()), box,
                 1f, 0.2f, 0.2f, 1f);
         pose.popPose();
         buffers.endBatch(RenderType.lines());

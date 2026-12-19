@@ -20,7 +20,11 @@ public enum ShapeMode implements StringRepresentable {
     /** The hollow shell of the box between the two corners (walls, floor and ceiling). */
     BOX,
     /** The solid box between the two corners. */
-    FILL;
+    FILL,
+    /** Brush: a solid ball resting against the surface you aim at, up to brush range away. */
+    BALL,
+    /** Brush: the top half of a ball, sitting on the spot you aim at. */
+    DOME;
 
     private static final ShapeMode[] VALUES = values();
 
@@ -36,6 +40,11 @@ public enum ShapeMode implements StringRepresentable {
     /** The next (or previous, for negative steps) mode, wrapping around. */
     public ShapeMode cycle(int step) {
         return VALUES[Math.floorMod(ordinal() + step, VALUES.length)];
+    }
+
+    /** Brushes act in one click at the spot you aim at (far away too); the rest use a start point. */
+    public boolean isBrush() {
+        return this == BALL || this == DOME;
     }
 
     public Component displayName() {

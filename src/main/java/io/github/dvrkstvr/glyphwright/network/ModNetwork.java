@@ -12,6 +12,7 @@ public final class ModNetwork {
 
     public static void register(RegisterPayloadHandlersEvent event) {
         PayloadRegistrar registrar = event.registrar(VERSION);
+        registrar.playToServer(SetRadiusPayload.TYPE, SetRadiusPayload.STREAM_CODEC, SetRadiusPayload::handle);
         registrar.playToServer(CycleShapePayload.TYPE, CycleShapePayload.STREAM_CODEC, CycleShapePayload::handle);
     }
 }
