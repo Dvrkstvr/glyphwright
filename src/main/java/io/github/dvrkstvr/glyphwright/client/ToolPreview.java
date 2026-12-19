@@ -1,11 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.dvrkstvr.glyphwright.client;
 
+import io.github.dvrkstvr.glyphwright.GlyphwrightConfig;
+import io.github.dvrkstvr.glyphwright.blueprint.ClientBlueprint;
+import io.github.dvrkstvr.glyphwright.blueprint.DesignMode;
 import io.github.dvrkstvr.glyphwright.engine.Clipboard.PastePlan;
 import io.github.dvrkstvr.glyphwright.engine.EditRules;
 import io.github.dvrkstvr.glyphwright.engine.Placement;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.function.Predicate;
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.Item;
 import io.github.dvrkstvr.glyphwright.engine.ShapeMode;
@@ -20,6 +24,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -39,11 +44,14 @@ import org.jetbrains.annotations.Nullable;
  * @param boxMax     opposite bounding box corner
  * @param paste      the planned paste or array (paste modes only)
  * @param shortfall  for a paste: the first block you don't have enough of, and how many are missing
+ * @param state      the exact state ghosts show (Design mode orients it like a real placement), or null for the default
+ * @param design     this is a Design-mode preview: free ghosts, not a real build
  */
 public record ToolPreview(GlyphToolItem tool, ItemStack held, ShapeMode shape, @Nullable BlockPos anchor,
                           @Nullable BlockPos end, @Nullable Shapes.Plan plan, @Nullable BlockItem block,
                           int affordable, boolean aiming, @Nullable BlockPos boxMin, @Nullable BlockPos boxMax,
-                          @Nullable PastePlan paste, @Nullable Shortfall shortfall) {
+                          @Nullable PastePlan paste, @Nullable Shortfall shortfall, @Nullable BlockState state,
+                          boolean design) {
 
     /** A paste needs {@code missing} more of {@code item} than you carry. */
     public record Shortfall(Item item, int missing) {}
@@ -66,8 +74,9 @@ public record ToolPreview(GlyphToolItem tool, ItemStack held, ShapeMode shape, @
         if (!(held.getItem() instanceof GlyphToolItem tool)) return null;
 
         ShapeMode shape = GlyphToolItem.shape(held);
+        if (ClientBlueprint.designActive()) return designPreview(mc, player, held, tool, shape);
         boolean pasting = shape == ShapeMode.PASTE || shape == ShapeMode.ARRAY;
-        BlockPos anchor = shape.isBrush() || pasting ? null : held.get(ModDataComponents.ANCHOR.get());
+        BlockPos anchor = shape.usesAnchor() ? held.get(ModDataComponents.ANCHOR.get()) : null;
         BlockHitResult hit = null;
         if (shape.isBrush()) {
             hit = GlyphToolItem.brushHit(player, mc.getTimer().getGameTimeDeltaPartialTick(true));
@@ -112,6 +121,12 @@ public record ToolPreview(GlyphToolItem tool, ItemStack held, ShapeMode shape, @
                 plan = cachedPlan(mc.level, tool, held, center, center, radius, block, tool.rulesFor(player));
                 box = Shapes.brushBounds(shape, center, radius);
             }
+        } else if (shape == ShapeMode.SINGLE) {
+            if (target != null) {
+                end = target;
+                plan = cachedPlan(mc.level, tool, held, target, target, 0, block, tool.rulesFor(player));
+                box = new BlockPos[] {target, target};
+            }
         } else if (anchor != null) {
             end = target != null ? target : anchor;
             plan = cachedPlan(mc.level, tool, held, anchor, end, 0, block, tool.rulesFor(player));
@@ -128,7 +143,99 @@ public record ToolPreview(GlyphToolItem tool, ItemStack held, ShapeMode shape, @
             affordable = PlayerInventorySource.countUsable(player, block);
         }
         return new ToolPreview(tool, held, shape, anchor, end, plan, block, affordable, target != null,
-                box == null ? null : box[0], box == null ? null : box[1], paste, shortfall);
+                box == null ? null : box[0], box == null ? null : box[1], paste, shortfall, null, false);
+    }
+
+    /** Design mode: aim includes ghosts, everything is free, and new ghosts only go where there's nothing yet. */
+    private static ToolPreview designPreview(Minecraft mc, LocalPlayer player, ItemStack held, GlyphToolItem tool,
+                                             ShapeMode shape) {
+        Level level = mc.level;
+        DesignRaycast.Hit aim = DesignRaycast.pick(player, mc.getTimer().getGameTimeDeltaPartialTick(true));
+        BlockPos anchor = shape.usesAnchor() ? held.get(ModDataComponents.ANCHOR.get()) : null;
+        Block designBlock = held.get(ModDataComponents.DESIGN_BLOCK.get());
+        BlockItem block = designBlock != null && designBlock.asItem() instanceof BlockItem item ? item : null;
+
+        BlockPos target = null, corner = null;
+        BlockState state = null;
+        if (aim != null) {
+            BlockHitResult hit = aim.hit();
+            corner = hit.getBlockPos();
+            target = !aim.ghost() && level.getBlockState(corner).canBeReplaced() ? corner : corner.relative(hit.getDirection());
+            if (designBlock != null && DesignMode.designable(designBlock)) {
+                state = DesignMode.placementState(player, designBlock, target, hit.getDirection(), hit.getLocation());
+            }
+        }
+        int room = GlyphwrightConfig.BLUEPRINT_MAX_GHOSTS.get() - ClientBlueprint.ghosts().size();
+        int max = Math.min(GlyphwrightConfig.DESIGN_MAX_PER_ACTION.get(), Math.max(room, 0));
+        Predicate<BlockPos> free = p -> level.isLoaded(p) && !level.isOutsideBuildHeight(p)
+                && level.getBlockState(p).canBeReplaced() && ClientBlueprint.get(p) == null;
+
+        BlockPos end = null;
+        Shapes.Plan plan = null;
+        PastePlan paste = null;
+        BlockPos[] box = null;
+        if (shape == ShapeMode.COPY) {
+            if (anchor != null) {
+                end = corner != null ? corner : anchor;
+                box = new BlockPos[] {anchor, end};
+            }
+        } else if (shape == ShapeMode.PASTE || shape == ShapeMode.ARRAY) {
+            if (target != null) {
+                BlockPos at = target;
+                Direction facing = player.getDirection();
+                paste = (PastePlan) cachedDesign(new DesignKey(level, at, null, shape, facing, held.get(ModDataComponents.CLIPBOARD.get()),
+                        GlyphToolItem.pasteSettings(held), null, max),
+                        () -> GlyphToolItem.pastePlan(held, at, facing, max, free));
+                if (paste != null) box = placementBounds(paste, at);
+            }
+        } else if (shape.isTerrain() || state == null) {
+            // Terrain brushes don't work on ghosts; without a block there's nothing to show.
+        } else if (shape.isBrush()) {
+            int r = GlyphToolItem.radius(held);
+            Direction face = aim.hit().getDirection();
+            BlockPos center = shape == ShapeMode.BALL ? target.relative(face, r) : target;
+            end = center;
+            plan = (Shapes.Plan) cachedDesign(new DesignKey(level, center, null, shape, null, null, null, r, max),
+                    () -> Shapes.brush(shape, center, r, max, free));
+            box = Shapes.brushBounds(shape, center, r);
+        } else if (shape == ShapeMode.SINGLE || anchor == null) {
+            BlockPos at = target;
+            end = at;
+            plan = (Shapes.Plan) cachedDesign(new DesignKey(level, at, null, ShapeMode.SINGLE, null, null, null, 0, max),
+                    () -> Shapes.plan(ShapeMode.SINGLE, at, at, max, free));
+            box = new BlockPos[] {at, at};
+            if (anchor == null && shape != ShapeMode.SINGLE) {
+                plan = null; // first click only sets the start point: outline the spot, no ghost yet
+            }
+        } else {
+            BlockPos to = target;
+            end = to;
+            plan = (Shapes.Plan) cachedDesign(new DesignKey(level, anchor, to, shape, null, null, null, 0, max),
+                    () -> Shapes.plan(shape, anchor, to, max, free));
+            box = Shapes.bounds(shape, anchor, to);
+        }
+        return new ToolPreview(tool, held, shape, anchor, end, plan, block, Integer.MAX_VALUE, aim != null,
+                box == null ? null : box[0], box == null ? null : box[1], paste, null, state, true);
+    }
+
+    private record DesignKey(Level level, BlockPos a, @Nullable BlockPos b, ShapeMode shape, @Nullable Direction facing,
+                             @Nullable Object clipboard, @Nullable Object settings, @Nullable Integer radius, int max) {}
+
+    private static DesignKey lastDesignKey;
+    private static int lastDesignVersion = -1;
+    private static long lastDesignTick;
+    private static Object lastDesign;
+
+    /** Same idea as the build cache, plus a refresh whenever the blueprint itself changes. */
+    private static Object cachedDesign(DesignKey key, java.util.function.Supplier<Object> compute) {
+        long tick = key.level().getGameTime() / 5;
+        if (!key.equals(lastDesignKey) || ClientBlueprint.version() != lastDesignVersion || tick != lastDesignTick) {
+            lastDesign = compute.get();
+            lastDesignKey = key;
+            lastDesignVersion = ClientBlueprint.version();
+            lastDesignTick = tick;
+        }
+        return lastDesign;
     }
 
     /** The block-aligned bounds of a paste, or just the click spot if it places nothing. */

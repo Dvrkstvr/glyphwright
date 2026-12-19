@@ -27,6 +27,16 @@ public final class GlyphwrightConfig {
             .comment("Most blocks one copy can hold (it is stored on the tool item, so keep it moderate).")
             .defineInRange("clipboard.maxBlocks", 4096, 1, Clipboard.HARD_MAX_BLOCKS);
 
+    public static final ModConfigSpec.IntValue BLUEPRINT_MAX_GHOSTS = BUILDER
+            .comment("Most ghost blocks one player's blueprint can hold per dimension.")
+            .defineInRange("blueprint.maxGhosts", 32_768, 1, 262_144);
+    public static final ModConfigSpec.IntValue DESIGN_MAX_PER_ACTION = BUILDER
+            .comment("Most ghosts one Design-mode click can add (shapes, pastes).")
+            .defineInRange("design.maxPerAction", 8192, 1, 65_536);
+    public static final ModConfigSpec.IntValue DESIGN_MAX_DISTANCE = BUILDER
+            .comment("How far (in blocks) you can fly from where you entered Design mode.")
+            .defineInRange("design.maxDistance", 96, 8, 1024);
+
     public static final ModConfigSpec.IntValue DORMANT_MAX_BLOCKS = BUILDER
             .comment("Most blocks a Dormant Glyph can place in one action.")
             .defineInRange("tiers.dormant.maxBlocks", 16, 1, 1_000_000);

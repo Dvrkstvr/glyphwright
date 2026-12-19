@@ -3,6 +3,7 @@ package io.github.dvrkstvr.glyphwright.client;
 
 import io.github.dvrkstvr.glyphwright.Glyphwright;
 import io.github.dvrkstvr.glyphwright.GlyphwrightClientConfig;
+import io.github.dvrkstvr.glyphwright.blueprint.ClientBlueprint;
 import io.github.dvrkstvr.glyphwright.engine.Clipboard;
 import io.github.dvrkstvr.glyphwright.engine.PasteSettings;
 import io.github.dvrkstvr.glyphwright.engine.ShapeMode;
@@ -19,6 +20,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -64,6 +66,7 @@ public final class ToolHintOverlay {
     }
 
     static List<Component> lines(ToolPreview p) {
+        if (p.design()) return designLines(p);
         if (p.shape().isClipboard()) return clipboardLines(p);
         List<Component> out = new ArrayList<>();
 
@@ -87,8 +90,9 @@ public final class ToolHintOverlay {
 
         // What the next right-click does.
         Shapes.Plan plan = p.plan();
-        if (plan == null && p.shape().isBrush()) {
-            out.add(Component.translatable("hud.glyphwright.out_of_range").withStyle(ChatFormatting.GRAY));
+        if (plan == null && (p.shape().isBrush() || p.shape() == ShapeMode.SINGLE)) {
+            out.add(Component.translatable(p.shape().isBrush() ? "hud.glyphwright.out_of_range" : "hud.glyphwright.aim")
+                    .withStyle(ChatFormatting.GRAY));
         } else if (plan == null) {
             out.add(Component.translatable("hud.glyphwright.click_set_start").withStyle(ChatFormatting.AQUA));
         } else if (plan.refused()) {
@@ -118,6 +122,8 @@ public final class ToolHintOverlay {
         }
         out.add(Component.translatable(p.anchor() == null ? "hud.glyphwright.sneak_undo" : "hud.glyphwright.sneak_clear")
                 .withStyle(ChatFormatting.GRAY));
+        out.add(Component.translatable("hud.glyphwright.design_key", ModKeys.DESIGN.getTranslatedKeyMessage())
+                .withStyle(ChatFormatting.DARK_AQUA));
         return out;
     }
 
@@ -172,6 +178,76 @@ public final class ToolHintOverlay {
         }
         out.add(Component.translatable(p.anchor() == null ? "hud.glyphwright.sneak_undo" : "hud.glyphwright.sneak_clear")
                 .withStyle(ChatFormatting.GRAY));
+        out.add(Component.translatable("hud.glyphwright.design_key", ModKeys.DESIGN.getTranslatedKeyMessage())
+                .withStyle(ChatFormatting.DARK_AQUA));
         return out;
+    }
+
+    private static List<Component> designLines(ToolPreview p) {
+        List<Component> out = new ArrayList<>();
+        Component sep = Component.literal(" · ").withStyle(ChatFormatting.DARK_GRAY);
+        ShapeMode shape = p.shape();
+
+        Component shapePart = shape.isBrush()
+                ? Component.translatable("hud.glyphwright.brush", shape.displayName(), GlyphToolItem.radius(p.held()))
+                : shape.displayName();
+        MutableComponent head = Component.translatable("hud.glyphwright.design").withStyle(ChatFormatting.AQUA)
+                .append(sep).append(shapePart.copy().withStyle(ChatFormatting.GOLD));
+        if (!shape.isClipboard()) {
+            head.append(sep).append(p.block() == null
+                    ? Component.translatable("hud.glyphwright.no_block").withStyle(ChatFormatting.GRAY)
+                    : p.block().getDescription().copy().withStyle(ChatFormatting.WHITE));
+        }
+        out.add(head);
+
+        out.add(designAction(p));
+
+        out.add(Component.translatable("hud.glyphwright.design_mouse", ModKeys.PICKER.getTranslatedKeyMessage())
+                .withStyle(ChatFormatting.GRAY));
+        Vec3 offset = Minecraft.getInstance().player.position().subtract(ClientBlueprint.entry());
+        out.add(Component.translatable("hud.glyphwright.design_keys", ModKeys.DESIGN_UNDO.getTranslatedKeyMessage(),
+                ModKeys.DESIGN.getTranslatedKeyMessage(), (int) offset.length(), ClientBlueprint.maxDistance())
+                .withStyle(ChatFormatting.GRAY));
+        out.add(Component.translatable("hud.glyphwright.blueprint_count", ClientBlueprint.ghosts().size())
+                .withStyle(ChatFormatting.DARK_AQUA));
+        return out;
+    }
+
+    private static Component designAction(ToolPreview p) {
+        ShapeMode shape = p.shape();
+        if (shape.isTerrain()) return Component.translatable("hud.glyphwright.design_no_terrain").withStyle(ChatFormatting.GRAY);
+        if (shape == ShapeMode.COPY) {
+            return Component.translatable(p.anchor() == null ? "hud.glyphwright.design_copy_first" : "hud.glyphwright.copy_second")
+                    .withStyle(ChatFormatting.AQUA);
+        }
+        if (shape == ShapeMode.PASTE || shape == ShapeMode.ARRAY) {
+            if (p.held().get(ModDataComponents.CLIPBOARD.get()) == null) {
+                return Component.translatable("hud.glyphwright.copy_needed").withStyle(ChatFormatting.GRAY);
+            }
+            if (p.paste() == null) return Component.translatable("hud.glyphwright.aim").withStyle(ChatFormatting.GRAY);
+            if (p.paste().refused()) return Component.translatable("hud.glyphwright.design_too_many").withStyle(ChatFormatting.RED);
+            return ghosts(p.paste().placements().size());
+        }
+        if (p.block() == null) {
+            return Component.translatable("hud.glyphwright.design_need_block", ModKeys.PICKER.getTranslatedKeyMessage())
+                    .withStyle(ChatFormatting.RED);
+        }
+        if (!p.aiming()) return Component.translatable("hud.glyphwright.aim").withStyle(ChatFormatting.GRAY);
+        if (p.plan() == null) return Component.translatable("hud.glyphwright.click_set_start").withStyle(ChatFormatting.AQUA);
+        if (p.plan().refused()) {
+            String key = switch (p.plan().problem()) {
+                case TOO_MANY_BLOCKS -> "hud.glyphwright.design_too_many";
+                case TOO_LARGE_AREA -> "hud.glyphwright.too_far";
+                default -> "hud.glyphwright.not_loaded";
+            };
+            return Component.translatable(key, 0).withStyle(ChatFormatting.RED);
+        }
+        return ghosts(p.plan().positions().size());
+    }
+
+    private static Component ghosts(int n) {
+        return n == 0
+                ? Component.translatable("hud.glyphwright.design_nothing").withStyle(ChatFormatting.GRAY)
+                : Component.translatable("hud.glyphwright.design_place", n).withStyle(ChatFormatting.AQUA);
     }
 }

@@ -35,7 +35,7 @@ public record CycleShapePayload(int step) implements CustomPacketPayload {
         held.set(ModDataComponents.SHAPE.get(), next);
         // Brushes and pastes don't use a start point, and a copy corner is the clicked block while a build
         // corner is the spot in front of it: drop the old one so it can't linger or be reused wrongly.
-        if (next.isBrush() || next.isClipboard() || previous.isClipboard()) held.remove(ModDataComponents.ANCHOR.get());
+        if (!next.usesAnchor() || next.isClipboard() || previous.isClipboard()) held.remove(ModDataComponents.ANCHOR.get());
         player.displayClientMessage(Component.translatable("message.glyphwright.shape", next.displayName()), true);
     }
 }

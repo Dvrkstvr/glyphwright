@@ -19,6 +19,7 @@ import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.AbstractCauldronBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.GameMasterBlock;
 import net.minecraft.world.level.block.MultifaceBlock;
 import net.minecraft.world.level.block.VineBlock;
 import net.minecraft.world.level.block.Mirror;
@@ -116,6 +117,7 @@ public record Clipboard(List<BlockState> palette, List<Integer> data) {
         if (state.hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF) || state.hasProperty(BlockStateProperties.BED_PART)) return null;
         if (block instanceof AbstractCauldronBlock && block != Blocks.CAULDRON) return null;
         if (block instanceof MultifaceBlock || block instanceof VineBlock) return null;
+        if (block instanceof GameMasterBlock) return null; // command, structure and jigsaw blocks
         if (state.hasProperty(BlockStateProperties.WATERLOGGED)) state = state.setValue(BlockStateProperties.WATERLOGGED, false);
         if (!state.getFluidState().isEmpty()) return null;
         BlockState clean = block.defaultBlockState();

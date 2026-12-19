@@ -79,6 +79,11 @@ public class GlyphToolItem extends Item {
         if (mode.isBrush()) return brushUse(sp, tool);
         BlockPos target = targetFor(ctx.getLevel(), ctx.getClickedPos(), ctx.getClickedFace());
         if (mode == ShapeMode.PASTE || mode == ShapeMode.ARRAY) return pasteUse(sp, tool, target);
+        if (mode == ShapeMode.SINGLE) {
+            BlockItem single = paletteBlock(sp, ctx.getLevel().getBlockState(ctx.getClickedPos()));
+            return submitPlan(sp, tool, plan(ctx.getLevel(), tool, target, target), single)
+                    ? InteractionResult.CONSUME : InteractionResult.FAIL;
+        }
         // Copy corners are the blocks you click; build corners are the spots in front of them.
         if (mode == ShapeMode.COPY) target = ctx.getClickedPos();
         BlockPos anchor = tool.get(ModDataComponents.ANCHOR.get());
@@ -185,6 +190,14 @@ public class GlyphToolItem extends Item {
      */
     @Nullable
     public Clipboard.PastePlan pastePlan(Level level, ItemStack tool, BlockPos at, Direction facing) {
+        return pastePlan(tool, at, facing, tier.maxBlocks(),
+                pos -> level.isLoaded(pos) && !level.isOutsideBuildHeight(pos) && level.getBlockState(pos).canBeReplaced());
+    }
+
+    /** The same plan with your own limit and rule for which spots count as free (Design mode also avoids ghosts). */
+    @Nullable
+    public static Clipboard.PastePlan pastePlan(ItemStack tool, BlockPos at, Direction facing, int max,
+                                                java.util.function.Predicate<BlockPos> empty) {
         Clipboard clip = tool.get(ModDataComponents.CLIPBOARD.get());
         if (clip == null || clip.size() == 0) return null;
         PasteSettings settings = pasteSettings(tool);
@@ -195,9 +208,7 @@ public class GlyphToolItem extends Item {
         int along = dir.getAxis() == Direction.Axis.X ? extent.getX() : extent.getZ();
         BlockPos step = BlockPos.ZERO.relative(dir, along);
         List<Placement> out = new ArrayList<>();
-        Shapes.Problem problem = clip.plan(at, settings.rotation(), settings.mirroring(), count, step, tier.maxBlocks(),
-                pos -> level.isLoaded(pos) && !level.isOutsideBuildHeight(pos) && level.getBlockState(pos).canBeReplaced(),
-                out);
+        Shapes.Problem problem = clip.plan(at, settings.rotation(), settings.mirroring(), count, step, max, empty, out);
         return new Clipboard.PastePlan(List.copyOf(out), problem);
     }
 
