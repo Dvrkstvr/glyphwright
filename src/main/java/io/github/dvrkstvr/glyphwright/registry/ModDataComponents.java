@@ -8,7 +8,9 @@ import io.github.dvrkstvr.glyphwright.engine.PasteSettings;
 import io.github.dvrkstvr.glyphwright.engine.ShapeMode;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponentType;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
@@ -52,6 +54,13 @@ public final class ModDataComponents {
             REGISTER.register("paste", () -> DataComponentType.<PasteSettings>builder()
                     .persistent(PasteSettings.CODEC)
                     .networkSynchronized(PasteSettings.STREAM_CODEC)
+                    .build());
+
+    /** The block Design mode places as ghosts (middle-click a block or use the block picker). */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Block>> DESIGN_BLOCK =
+            REGISTER.register("design_block", () -> DataComponentType.<Block>builder()
+                    .persistent(BuiltInRegistries.BLOCK.byNameCodec())
+                    .networkSynchronized(ByteBufCodecs.registry(Registries.BLOCK))
                     .build());
 
     /** Stored Forge Energy for powered tiers. */

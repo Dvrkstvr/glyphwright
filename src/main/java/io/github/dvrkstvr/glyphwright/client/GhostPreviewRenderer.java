@@ -4,6 +4,7 @@ package io.github.dvrkstvr.glyphwright.client;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import io.github.dvrkstvr.glyphwright.Glyphwright;
+import io.github.dvrkstvr.glyphwright.blueprint.BlueprintBuilder;
 import io.github.dvrkstvr.glyphwright.engine.ShapeMode;
 import io.github.dvrkstvr.glyphwright.engine.Shapes;
 import io.github.dvrkstvr.glyphwright.tool.GlyphToolItem;
@@ -56,11 +57,19 @@ public final class GhostPreviewRenderer {
         Minecraft mc = Minecraft.getInstance();
         ToolPreview preview = ToolPreview.current(mc);
         if (preview == null) return;
+        if (preview.build() != null) {
+            renderBuild(mc, event, preview.build());
+            return;
+        }
         if (preview.paste() != null || (preview.shape() == ShapeMode.COPY && preview.boxMin() != null)) {
             renderClipboard(mc, event, preview);
             return;
         }
-        if (preview.plan() == null) return;
+        if (preview.plan() == null) {
+            // Design mode, first corner not set yet: mark the spot it would go.
+            if (preview.design() && preview.boxMin() != null) outline(mc, event, preview.boxMin(), 0.45f, 0.85f, 1f);
+            return;
+        }
 
         BlockPos anchor = preview.anchor();
         BlockPos end = preview.end();
@@ -70,7 +79,8 @@ public final class GhostPreviewRenderer {
         // Fills and swaps both show the new block; swaps are drawn a touch larger so they sit over the old block.
         List<BlockPos> ghosts = plan.positions();
         List<BlockPos> swaps = plan.replace();
-        BlockState state = preview.block() != null ? preview.block().getBlock().defaultBlockState() : null;
+        BlockState state = preview.state() != null ? preview.state()
+                : preview.block() != null ? preview.block().getBlock().defaultBlockState() : null;
         int affordable = preview.affordable();
 
         PoseStack pose = event.getPoseStack();
@@ -167,16 +177,50 @@ public final class GhostPreviewRenderer {
         return AABB.encapsulatingFullBlocks(a, b);
     }
 
+    /** Build mode: outline the ghosts a click would build (green) and the joined ones you can't afford (red). */
+    private static void renderBuild(Minecraft mc, RenderLevelStageEvent event, BlueprintBuilder.Plan build) {
+        Vec3 cam = event.getCamera().getPosition();
+        PoseStack pose = event.getPoseStack();
+        MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
+        pose.pushPose();
+        pose.translate(-cam.x, -cam.y, -cam.z);
+        VertexConsumer lines = buffers.getBuffer(RenderType.lines());
+        int n = 0;
+        for (Placement p : build.placements()) {
+            if (n++ >= MAX_OUTLINED_GHOSTS * 2) break;
+            LevelRenderer.renderLineBox(pose, lines, new AABB(p.pos()).inflate(0.006), 0.4f, 1f, 0.55f, 0.85f);
+        }
+        pose.popPose();
+        buffers.endBatch(RenderType.lines());
+    }
+
+    private static void outline(Minecraft mc, RenderLevelStageEvent event, BlockPos pos, float r, float g, float b) {
+        Vec3 cam = event.getCamera().getPosition();
+        PoseStack pose = event.getPoseStack();
+        MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
+        pose.pushPose();
+        pose.translate(-cam.x, -cam.y, -cam.z);
+        LevelRenderer.renderLineBox(pose, buffers.getBuffer(RenderType.lines()), new AABB(pos).inflate(0.004), r, g, b, 0.9f);
+        pose.popPose();
+        buffers.endBatch(RenderType.lines());
+    }
+
     private static void renderGhostModels(Minecraft mc, PoseStack pose, MultiBufferSource.BufferSource buffers,
                                           BlockState state, List<BlockPos> ghosts, boolean missing, float scale) {
+        if (missing) renderGhostModels(mc, pose, buffers, state, ghosts, 1f, 0.3f, 0.3f, GHOST_ALPHA, scale);
+        else renderGhostModels(mc, pose, buffers, state, ghosts, 1f, 1f, 1f, GHOST_ALPHA, scale);
+    }
+
+    /** Draw {@code state}'s model at each position, tinted and see-through. Shared with the blueprint renderer. */
+    static void renderGhostModels(Minecraft mc, PoseStack pose, MultiBufferSource.BufferSource buffers,
+                                  BlockState state, List<BlockPos> ghosts, float tr, float tg, float tb, float alpha,
+                                  float scale) {
         if (ghosts.isEmpty()) return;
         BlockRenderDispatcher dispatcher = mc.getBlockRenderer();
         BakedModel model = dispatcher.getBlockModel(state);
         RenderType type = Sheets.translucentCullBlockSheet();
         VertexConsumer base = buffers.getBuffer(type);
-        TintedVertexConsumer consumer = missing
-                ? new TintedVertexConsumer(base, 1f, 0.3f, 0.3f, GHOST_ALPHA)
-                : new TintedVertexConsumer(base, 1f, 1f, 1f, GHOST_ALPHA);
+        TintedVertexConsumer consumer = new TintedVertexConsumer(base, tr, tg, tb, alpha);
 
         int count = Math.min(ghosts.size(), MAX_MODEL_GHOSTS);
         for (int i = 0; i < count; i++) {

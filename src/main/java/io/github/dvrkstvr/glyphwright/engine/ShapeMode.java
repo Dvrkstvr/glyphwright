@@ -11,6 +11,8 @@ import net.minecraft.util.StringRepresentable;
 
 /** Which shape the tool draws between the start point and the block you aim at. */
 public enum ShapeMode implements StringRepresentable {
+    /** One block at the spot you click, no start point needed. */
+    SINGLE,
     /** A straight 3D line. */
     LINE,
     /** A vertical wall along the ground line between the two corners, as tall as their height difference. */
@@ -62,6 +64,11 @@ public enum ShapeMode implements StringRepresentable {
     /** Copy, paste and array work with the clipboard instead of a single block. */
     public boolean isClipboard() {
         return this == COPY || this == PASTE || this == ARRAY;
+    }
+
+    /** Needs two clicks: a start point, then the far corner. */
+    public boolean usesAnchor() {
+        return this == LINE || this == WALL || this == FLOOR || this == BOX || this == FILL || this == COPY;
     }
 
     /** Terrain brushes also break or swap existing blocks, not just fill empty space. */
