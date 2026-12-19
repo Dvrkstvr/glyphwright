@@ -2,6 +2,7 @@
 package io.github.dvrkstvr.glyphwright.network;
 
 import io.github.dvrkstvr.glyphwright.Glyphwright;
+import io.github.dvrkstvr.glyphwright.blueprint.DesignMode;
 import io.github.dvrkstvr.glyphwright.engine.ShapeMode;
 import io.github.dvrkstvr.glyphwright.registry.ModDataComponents;
 import io.github.dvrkstvr.glyphwright.tool.GlyphToolItem;
@@ -31,11 +32,14 @@ public record CycleShapePayload(int step) implements CustomPacketPayload {
         ItemStack held = player.getMainHandItem();
         if (!(held.getItem() instanceof GlyphToolItem)) return;
         ShapeMode previous = GlyphToolItem.shape(held);
-        ShapeMode next = previous.cycle(Integer.signum(payload.step()));
+        int step = Integer.signum(payload.step()) == 0 ? 1 : Integer.signum(payload.step());
+        ShapeMode next = previous.cycle(step);
+        // Move only works on ghosts, so outside Design mode the cycle skips it.
+        if (next == ShapeMode.MOVE && !DesignMode.isActive(player)) next = next.cycle(step);
         held.set(ModDataComponents.SHAPE.get(), next);
         // Brushes and pastes don't use a start point, and a copy corner is the clicked block while a build
         // corner is the spot in front of it: drop the old one so it can't linger or be reused wrongly.
-        if (next.isBrush() || next.isClipboard() || previous.isClipboard()) held.remove(ModDataComponents.ANCHOR.get());
+        if (!next.usesAnchor() || next.isClipboard() || previous.isClipboard()) held.remove(ModDataComponents.ANCHOR.get());
         player.displayClientMessage(Component.translatable("message.glyphwright.shape", next.displayName()), true);
     }
 }

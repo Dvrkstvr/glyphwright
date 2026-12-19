@@ -70,6 +70,7 @@ public final class Shapes {
 
     /** The block-aligned corners of the shape's bounding box, as {min, max}. */
     public static BlockPos[] bounds(ShapeMode mode, BlockPos a, BlockPos b) {
+        if (mode == ShapeMode.SINGLE) a = b;
         b = effectiveEnd(mode, a, b);
         return new BlockPos[] {
                 new BlockPos(Math.min(a.getX(), b.getX()), Math.min(a.getY(), b.getY()), Math.min(a.getZ(), b.getZ())),
@@ -82,23 +83,24 @@ public final class Shapes {
      * so you never get half a floor.
      */
     public static Plan plan(ShapeMode mode, BlockPos a, BlockPos b, int max, Predicate<BlockPos> keep) {
+        if (mode == ShapeMode.SINGLE) a = b;
         b = effectiveEnd(mode, a, b);
         int minX = Math.min(a.getX(), b.getX()), maxX = Math.max(a.getX(), b.getX());
         int minY = Math.min(a.getY(), b.getY()), maxY = Math.max(a.getY(), b.getY());
         int minZ = Math.min(a.getZ(), b.getZ()), maxZ = Math.max(a.getZ(), b.getZ());
         long spanX = maxX - minX + 1L, spanY = maxY - minY + 1L, spanZ = maxZ - minZ + 1L;
         long scan = switch (mode) {
-            case LINE -> Math.max(spanX, Math.max(spanY, spanZ));
+            case LINE, SINGLE -> Math.max(spanX, Math.max(spanY, spanZ));
             case WALL -> Math.max(spanX, spanZ) * spanY;
             case FLOOR, FILL -> spanX * spanY * spanZ;
             case BOX -> Math.min(spanX * spanY * spanZ, 2 * (spanX * spanY + spanY * spanZ + spanX * spanZ));
-            case BALL, DOME, PAINT, FLATTEN, SMOOTH, COPY, PASTE, ARRAY -> throw new IllegalArgumentException("Brushes are planned separately");
+            case BALL, DOME, PAINT, FLATTEN, SMOOTH, COPY, PASTE, ARRAY, MOVE -> throw new IllegalArgumentException("Brushes are planned separately");
         };
         if (scan > scanLimit(max)) return Plan.refused(Problem.TOO_LARGE_AREA);
 
         List<BlockPos> out = new ArrayList<>();
         switch (mode) {
-            case LINE -> {
+            case LINE, SINGLE -> {
                 for (BlockPos p : line(a, b)) {
                     if (keep.test(p) && !add(out, p, max)) return Plan.refused(Problem.TOO_MANY_BLOCKS);
                 }
@@ -113,7 +115,7 @@ public final class Shapes {
                     }
                 }
             }
-            case BALL, DOME, PAINT, FLATTEN, SMOOTH, COPY, PASTE, ARRAY -> throw new IllegalArgumentException("Brushes are planned separately");
+            case BALL, DOME, PAINT, FLATTEN, SMOOTH, COPY, PASTE, ARRAY, MOVE -> throw new IllegalArgumentException("Brushes are planned separately");
             case FLOOR, FILL, BOX -> {
                 boolean hollow = mode == ShapeMode.BOX;
                 for (int y = minY; y <= maxY; y++) {
