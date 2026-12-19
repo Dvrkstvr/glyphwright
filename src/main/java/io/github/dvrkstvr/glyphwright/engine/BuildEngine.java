@@ -51,11 +51,13 @@ public final class BuildEngine {
      * @return null if queued, else the reason it was refused.
      */
     public static @Nullable Component submit(ServerPlayer player, ItemStack tool, List<Placement> plan,
-                                             BlockSource source, CostPolicy cost) {
+                                             BlockSource source, CostPolicy cost, EditRules rules) {
         if (plan.isEmpty()) return Component.translatable("message.glyphwright.nothing_to_place");
 
         Map<Item, Integer> needed = new HashMap<>();
-        for (Placement p : plan) needed.merge(p.item(), 1, Integer::sum);
+        for (Placement p : plan) {
+            if (p.item() != null) needed.merge(p.item(), 1, Integer::sum);
+        }
         for (Map.Entry<Item, Integer> e : needed.entrySet()) {
             int have = source.count(player, e.getKey());
             if (have < e.getValue()) {
@@ -66,7 +68,7 @@ public final class BuildEngine {
         Component refusal = cost.check(player, tool, plan.size());
         if (refusal != null) return refusal;
 
-        enqueue(player, new BuildJob(plan, source, cost, tool));
+        enqueue(player, new BuildJob(plan, source, cost, tool, rules));
         return null;
     }
 

@@ -24,7 +24,13 @@ public enum ShapeMode implements StringRepresentable {
     /** Brush: a solid ball resting against the surface you aim at, up to brush range away. */
     BALL,
     /** Brush: the top half of a ball, sitting on the spot you aim at. */
-    DOME;
+    DOME,
+    /** Terrain brush: swap the exposed surface blocks in a ball for your block. */
+    PAINT,
+    /** Terrain brush: level the ground to the height of the block you aim at (cut above, fill below). */
+    FLATTEN,
+    /** Terrain brush: soften bumps and pits by averaging the ground height around each column. */
+    SMOOTH;
 
     private static final ShapeMode[] VALUES = values();
 
@@ -44,7 +50,12 @@ public enum ShapeMode implements StringRepresentable {
 
     /** Brushes act in one click at the spot you aim at (far away too); the rest use a start point. */
     public boolean isBrush() {
-        return this == BALL || this == DOME;
+        return this == BALL || this == DOME || isTerrain();
+    }
+
+    /** Terrain brushes also break or swap existing blocks, not just fill empty space. */
+    public boolean isTerrain() {
+        return this == PAINT || this == FLATTEN || this == SMOOTH;
     }
 
     public Component displayName() {

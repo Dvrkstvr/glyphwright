@@ -3,6 +3,8 @@ package io.github.dvrkstvr.glyphwright.tool;
 
 import io.github.dvrkstvr.glyphwright.GlyphwrightConfig;
 import io.github.dvrkstvr.glyphwright.engine.BuildEngine;
+import io.github.dvrkstvr.glyphwright.engine.EditRules;
+import io.github.dvrkstvr.glyphwright.engine.TerrainBrushes;
 import io.github.dvrkstvr.glyphwright.engine.Placement;
 import io.github.dvrkstvr.glyphwright.engine.ShapeMode;
 import io.github.dvrkstvr.glyphwright.engine.Shapes;
@@ -12,6 +14,7 @@ import io.github.dvrkstvr.glyphwright.engine.cost.FreeCost;
 import io.github.dvrkstvr.glyphwright.engine.source.BlockSource;
 import io.github.dvrkstvr.glyphwright.engine.source.CreativeSource;
 import io.github.dvrkstvr.glyphwright.registry.ModDataComponents;
+import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -28,7 +31,9 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Tiers;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
@@ -104,8 +109,9 @@ public class GlyphToolItem extends Item {
             return InteractionResult.FAIL;
         }
         BlockPos center = brushCenter(level, hit, shape(tool), radius(tool));
-        BlockItem block = paletteBlock(sp, level.getBlockState(hit.getBlockPos()));
-        if (!submitPlan(sp, tool, brushPlan(level, tool, center), block)) return InteractionResult.FAIL;
+        BlockItem block = brushPalette(sp, level.getBlockState(hit.getBlockPos()), shape(tool));
+        Shapes.Plan plan = brushPlan(level, tool, center, block, rulesFor(sp));
+        if (!submitPlan(sp, tool, plan, block)) return InteractionResult.FAIL;
         // Holding right-click re-fires every few ticks; without a pause, balls stack up towards you.
         sp.getCooldowns().addCooldown(this, BRUSH_COOLDOWN_TICKS);
         return InteractionResult.CONSUME;
@@ -113,7 +119,7 @@ public class GlyphToolItem extends Item {
 
     /** Price-check and queue a plan, telling the player why if it's refused. @return true if queued. */
     private boolean submitPlan(ServerPlayer sp, ItemStack tool, Shapes.Plan shape, @Nullable BlockItem block) {
-        if (block == null) {
+        if (block == null && shape.blocksNeeded() > 0) {
             sp.displayClientMessage(Component.translatable("message.glyphwright.no_block"), true);
             return false;
         }
@@ -126,11 +132,16 @@ public class GlyphToolItem extends Item {
             sp.displayClientMessage(why.copy().withStyle(ChatFormatting.RED), true);
             return false;
         }
-        BlockState state = block.getBlock().defaultBlockState();
-        List<Placement> plan = shape.positions().stream()
-                .map(pos -> new Placement(pos, state, block))
-                .toList();
-        Component refusal = BuildEngine.submit(sp, tool, plan, sourceFor(sp), costFor(sp));
+        // Engine order: breaks (top-down), then swaps, then fills (bottom-up).
+        List<Placement> plan = new ArrayList<>(shape.edits());
+        BlockState air = Blocks.AIR.defaultBlockState();
+        for (BlockPos pos : shape.remove()) plan.add(new Placement(pos, air, null, Placement.Action.REMOVE));
+        if (block != null) {
+            BlockState state = block.getBlock().defaultBlockState();
+            for (BlockPos pos : shape.replace()) plan.add(new Placement(pos, state, block, Placement.Action.REPLACE));
+            for (BlockPos pos : shape.positions()) plan.add(new Placement(pos, state, block));
+        }
+        Component refusal = BuildEngine.submit(sp, tool, plan, sourceFor(sp), costFor(sp), rulesFor(sp));
         if (refusal != null) {
             sp.displayClientMessage(refusal.copy().withStyle(ChatFormatting.RED), true);
             return false;
@@ -167,16 +178,24 @@ public class GlyphToolItem extends Item {
      * the surface instead of swallowing it; a dome sits on the spot in front of the face.
      */
     public static BlockPos brushCenter(Level level, BlockHitResult hit, ShapeMode mode, int radius) {
+        if (mode.isTerrain()) return hit.getBlockPos(); // terrain brushes work on the ground itself
         BlockPos front = targetFor(level, hit.getBlockPos(), hit.getDirection());
         return mode == ShapeMode.BALL ? front.relative(hit.getDirection(), radius) : front;
     }
 
-    /** Every spot the brush would fill around {@code center}. Shared by server and preview. */
-    public Shapes.Plan brushPlan(Level level, ItemStack tool, BlockPos center) {
+    /**
+     * What the brush would do around {@code center}. Shared by server and preview.
+     * @param block the block it fills or paints with (null: terrain brushes only break)
+     */
+    public Shapes.Plan brushPlan(Level level, ItemStack tool, BlockPos center, @Nullable BlockItem block, EditRules rules) {
         ShapeMode mode = shape(tool);
         int r = radius(tool);
         BlockPos[] box = Shapes.brushBounds(mode, center, r);
         if (!level.hasChunksAt(box[0], box[1])) return Shapes.Plan.refused(Shapes.Problem.NOT_LOADED);
+        if (mode.isTerrain()) {
+            return TerrainBrushes.plan(mode, level, center, r, tier.maxBlocks(),
+                    block == null ? null : block.getBlock().defaultBlockState(), rules);
+        }
         return Shapes.brush(mode, center, r, tier.maxBlocks(),
                 pos -> !level.isOutsideBuildHeight(pos) && level.getBlockState(pos).canBeReplaced());
     }
@@ -212,6 +231,19 @@ public class GlyphToolItem extends Item {
         if (!level.hasChunksAt(box[0], box[1])) return Shapes.Plan.refused(Shapes.Problem.NOT_LOADED);
         return Shapes.plan(mode, anchor, end, tier.maxBlocks(),
                 pos -> !level.isOutsideBuildHeight(pos) && level.getBlockState(pos).canBeReplaced());
+    }
+
+    /** Paint needs a block in the off hand (painting a surface with itself does nothing); other brushes copy. */
+    public static @Nullable BlockItem brushPalette(Player player, BlockState clicked, ShapeMode mode) {
+        if (mode == ShapeMode.PAINT) {
+            return player.getOffhandItem().getItem() instanceof BlockItem offhand ? offhand : null;
+        }
+        return paletteBlock(player, clicked);
+    }
+
+    /** What this player may break with the tool, and where drops go. Creative mode deletes like vanilla. */
+    public EditRules rulesFor(Player player) {
+        return player.getAbilities().instabuild ? new EditRules(Tiers.NETHERITE, EditRules.Drops.NONE) : tier.rules();
     }
 
     /** Off-hand block wins; otherwise copy the clicked block. */

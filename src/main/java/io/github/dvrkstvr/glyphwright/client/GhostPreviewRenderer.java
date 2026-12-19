@@ -42,6 +42,7 @@ public final class GhostPreviewRenderer {
     private static final float GHOST_ALPHA = 0.5f;
     /** Shrink each ghost a hair so its faces don't z-fight with neighbouring real blocks. */
     private static final float GHOST_SCALE = 0.998f;
+    private static final float SWAP_SCALE = 1.01f;
 
     private GhostPreviewRenderer() {}
 
@@ -57,7 +58,9 @@ public final class GhostPreviewRenderer {
         Shapes.Plan plan = preview.plan();
         ItemStack held = preview.held();
         AABB box = AABB.encapsulatingFullBlocks(preview.boxMin(), preview.boxMax()).inflate(0.004);
+        // Fills and swaps both show the new block; swaps are drawn a touch larger so they sit over the old block.
         List<BlockPos> ghosts = plan.positions();
+        List<BlockPos> swaps = plan.replace();
         BlockState state = preview.block() != null ? preview.block().getBlock().defaultBlockState() : null;
         int affordable = preview.affordable();
 
@@ -73,9 +76,10 @@ public final class GhostPreviewRenderer {
         pose.translate(-cam.x, -cam.y, -cam.z);
 
         // The server refuses the whole build if any block is missing, so it's all red or all white.
-        boolean missing = affordable < ghosts.size();
+        boolean missing = preview.missingBlocks();
         if (state != null && state.getRenderShape() == RenderShape.MODEL) {
-            renderGhostModels(mc, pose, buffers, state, ghosts, missing);
+            renderGhostModels(mc, pose, buffers, state, ghosts, missing, GHOST_SCALE);
+            renderGhostModels(mc, pose, buffers, state, swaps, missing, SWAP_SCALE);
         }
 
         VertexConsumer lines = buffers.getBuffer(RenderType.lines());
@@ -90,6 +94,10 @@ public final class GhostPreviewRenderer {
             float g = missing ? 0.25f : 0.85f;
             float b = missing ? 0.25f : 1f;
             LevelRenderer.renderLineBox(pose, lines, new AABB(pos).inflate(0.002), r, g, b, isAnchor ? 0.9f : 0.5f);
+        }
+        // Blocks that will be broken: orange outlines.
+        if (plan.remove().size() <= MAX_OUTLINED_GHOSTS * 4) for (BlockPos pos : plan.remove()) {
+            LevelRenderer.renderLineBox(pose, lines, new AABB(pos).inflate(0.004), 1f, 0.55f, 0.1f, 0.8f);
         }
         if (ghosts.isEmpty() && anchor != null) {
             LevelRenderer.renderLineBox(pose, lines, new AABB(anchor).deflate(0.002), 1f, 0.8f, 1f, 0.9f);
@@ -116,7 +124,8 @@ public final class GhostPreviewRenderer {
     }
 
     private static void renderGhostModels(Minecraft mc, PoseStack pose, MultiBufferSource.BufferSource buffers,
-                                          BlockState state, List<BlockPos> ghosts, boolean missing) {
+                                          BlockState state, List<BlockPos> ghosts, boolean missing, float scale) {
+        if (ghosts.isEmpty()) return;
         BlockRenderDispatcher dispatcher = mc.getBlockRenderer();
         BakedModel model = dispatcher.getBlockModel(state);
         RenderType type = Sheets.translucentCullBlockSheet();
@@ -136,7 +145,7 @@ public final class GhostPreviewRenderer {
 
             pose.pushPose();
             pose.translate(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
-            pose.scale(GHOST_SCALE, GHOST_SCALE, GHOST_SCALE);
+            pose.scale(scale, scale, scale);
             pose.translate(-0.5, -0.5, -0.5);
             dispatcher.getModelRenderer().renderModel(pose.last(), consumer,
                     state, model, r, g, b, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);

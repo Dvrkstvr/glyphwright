@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.github.dvrkstvr.glyphwright.client;
 
+import io.github.dvrkstvr.glyphwright.engine.EditRules;
 import io.github.dvrkstvr.glyphwright.engine.ShapeMode;
 import io.github.dvrkstvr.glyphwright.engine.Shapes;
 import io.github.dvrkstvr.glyphwright.engine.source.PlayerInventorySource;
@@ -41,7 +42,7 @@ public record ToolPreview(GlyphToolItem tool, ItemStack held, ShapeMode shape, @
 
     /** The build would be refused for lack of blocks. */
     public boolean missingBlocks() {
-        return plan != null && !plan.refused() && affordable < plan.positions().size();
+        return plan != null && !plan.refused() && affordable < plan.blocksNeeded();
     }
 
     /** The preview for the tool in the main hand, or null if the player isn't holding one. */
@@ -62,6 +63,14 @@ public record ToolPreview(GlyphToolItem tool, ItemStack held, ShapeMode shape, @
         BlockState clicked = hit == null ? null : mc.level.getBlockState(hit.getBlockPos());
         BlockPos target = hit == null ? null : GlyphToolItem.targetFor(mc.level, hit.getBlockPos(), hit.getDirection());
 
+        // Same palette rule as the server: off-hand block, else the block you are looking at.
+        BlockItem block;
+        if (clicked != null) {
+            block = shape.isBrush() ? GlyphToolItem.brushPalette(player, clicked, shape) : GlyphToolItem.paletteBlock(player, clicked);
+        } else {
+            block = player.getOffhandItem().getItem() instanceof BlockItem offhand ? offhand : null;
+        }
+
         BlockPos end = null;
         Shapes.Plan plan = null;
         BlockPos[] box = null;
@@ -70,19 +79,15 @@ public record ToolPreview(GlyphToolItem tool, ItemStack held, ShapeMode shape, @
                 int radius = GlyphToolItem.radius(held);
                 BlockPos center = GlyphToolItem.brushCenter(mc.level, hit, shape, radius);
                 end = center;
-                plan = cachedPlan(mc.level, tool, held, center, center, radius);
+                plan = cachedPlan(mc.level, tool, held, center, center, radius, block, tool.rulesFor(player));
                 box = Shapes.brushBounds(shape, center, radius);
             }
         } else if (anchor != null) {
             end = target != null ? target : anchor;
-            plan = cachedPlan(mc.level, tool, held, anchor, end, 0);
+            plan = cachedPlan(mc.level, tool, held, anchor, end, 0, block, tool.rulesFor(player));
             box = Shapes.bounds(shape, anchor, end);
         }
 
-        // Same palette rule as the server: off-hand block, else the block you are looking at.
-        BlockItem block = clicked != null
-                ? GlyphToolItem.paletteBlock(player, clicked)
-                : player.getOffhandItem().getItem() instanceof BlockItem offhand ? offhand : null;
 
         int affordable;
         if (block == null) {
@@ -96,7 +101,8 @@ public record ToolPreview(GlyphToolItem tool, ItemStack held, ShapeMode shape, @
                 box == null ? null : box[0], box == null ? null : box[1]);
     }
 
-    private record PlanKey(Level level, BlockPos anchor, BlockPos end, ShapeMode shape, int radius, int max, long tick) {}
+    private record PlanKey(Level level, BlockPos anchor, BlockPos end, ShapeMode shape, int radius, int max,
+                           @Nullable BlockItem block, EditRules rules, long tick) {}
 
     private static PlanKey lastKey;
     private static Shapes.Plan lastPlan;
@@ -106,11 +112,12 @@ public record ToolPreview(GlyphToolItem tool, ItemStack held, ShapeMode shape, @
      * changed, and refresh it a few times a second to pick up blocks placed or broken nearby.
      */
     private static Shapes.Plan cachedPlan(Level level, GlyphToolItem tool, ItemStack held, BlockPos anchor, BlockPos end,
-                                          int radius) {
+                                          int radius, @Nullable BlockItem block, EditRules rules) {
         ShapeMode shape = GlyphToolItem.shape(held);
-        PlanKey key = new PlanKey(level, anchor, end, shape, radius, tool.tier().maxBlocks(), level.getGameTime() / 5);
+        PlanKey key = new PlanKey(level, anchor, end, shape, radius, tool.tier().maxBlocks(), block, rules,
+                level.getGameTime() / 5);
         if (!key.equals(lastKey)) {
-            lastPlan = shape.isBrush() ? tool.brushPlan(level, held, anchor) : tool.plan(level, held, anchor, end);
+            lastPlan = shape.isBrush() ? tool.brushPlan(level, held, anchor, block, rules) : tool.plan(level, held, anchor, end);
             lastKey = key;
         }
         return lastPlan;

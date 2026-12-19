@@ -3,6 +3,7 @@ package io.github.dvrkstvr.glyphwright.client;
 
 import io.github.dvrkstvr.glyphwright.Glyphwright;
 import io.github.dvrkstvr.glyphwright.GlyphwrightClientConfig;
+import io.github.dvrkstvr.glyphwright.engine.ShapeMode;
 import io.github.dvrkstvr.glyphwright.engine.Shapes;
 import io.github.dvrkstvr.glyphwright.tool.GlyphToolItem;
 import java.util.ArrayList;
@@ -94,13 +95,13 @@ public final class ToolHintOverlay {
             out.add(Component.translatable(key, p.tool().tier().maxBlocks()).withStyle(ChatFormatting.RED));
         } else if (!p.aiming()) {
             out.add(Component.translatable("hud.glyphwright.aim").withStyle(ChatFormatting.GRAY));
-        } else if (p.block() == null) {
-            out.add(Component.translatable("hud.glyphwright.need_block").withStyle(ChatFormatting.RED));
+        } else if (p.block() == null && plan.blocksNeeded() > 0) {
+            out.add(Component.translatable(p.shape() == ShapeMode.PAINT ? "hud.glyphwright.need_offhand" : "hud.glyphwright.need_block").withStyle(ChatFormatting.RED));
         } else if (p.missingBlocks()) {
-            out.add(Component.translatable("hud.glyphwright.missing", plan.positions().size(), p.affordable())
+            out.add(Component.translatable("hud.glyphwright.missing", plan.blocksNeeded(), p.affordable())
                     .withStyle(ChatFormatting.RED));
         } else {
-            out.add(Component.translatable("hud.glyphwright.click_build", plan.positions().size())
+            out.add(Component.translatable("hud.glyphwright.click_build", plan.edits())
                     .withStyle(ChatFormatting.AQUA));
         }
 

@@ -33,17 +33,33 @@ public final class Shapes {
     }
 
     /**
-     * The result of planning a shape.
-     * @param positions spots to fill, in build order (empty when refused)
-     * @param problem why it was refused, or {@link Problem#NONE}
+     * The result of planning a shape or brush.
+     * @param positions empty spots to fill, in build order (empty when refused)
+     * @param replace   existing blocks to swap for the new block (terrain brushes)
+     * @param remove    existing blocks to break, in break order (terrain brushes)
+     * @param problem   why it was refused, or {@link Problem#NONE}
      */
-    public record Plan(List<BlockPos> positions, Problem problem) {
+    public record Plan(List<BlockPos> positions, List<BlockPos> replace, List<BlockPos> remove, Problem problem) {
+        public Plan(List<BlockPos> positions, Problem problem) {
+            this(positions, List.of(), List.of(), problem);
+        }
+
         public static Plan refused(Problem problem) {
             return new Plan(List.of(), problem);
         }
 
         public boolean refused() {
             return problem != Problem.NONE;
+        }
+
+        /** Blocks the build consumes (fills plus swaps). */
+        public int blocksNeeded() {
+            return positions.size() + replace.size();
+        }
+
+        /** Every change the build makes. */
+        public int edits() {
+            return positions.size() + replace.size() + remove.size();
         }
     }
 
@@ -76,7 +92,7 @@ public final class Shapes {
             case WALL -> Math.max(spanX, spanZ) * spanY;
             case FLOOR, FILL -> spanX * spanY * spanZ;
             case BOX -> Math.min(spanX * spanY * spanZ, 2 * (spanX * spanY + spanY * spanZ + spanX * spanZ));
-            case BALL, DOME -> throw new IllegalArgumentException("Brushes are planned with Shapes.brush");
+            case BALL, DOME, PAINT, FLATTEN, SMOOTH -> throw new IllegalArgumentException("Brushes are planned separately");
         };
         if (scan > scanLimit(max)) return Plan.refused(Problem.TOO_LARGE_AREA);
 
@@ -97,7 +113,7 @@ public final class Shapes {
                     }
                 }
             }
-            case BALL, DOME -> throw new IllegalArgumentException("Brushes are planned with Shapes.brush");
+            case BALL, DOME, PAINT, FLATTEN, SMOOTH -> throw new IllegalArgumentException("Brushes are planned separately");
             case FLOOR, FILL, BOX -> {
                 boolean hollow = mode == ShapeMode.BOX;
                 for (int y = minY; y <= maxY; y++) {
@@ -143,6 +159,7 @@ public final class Shapes {
 
     /** The bounding corners {min, max} of a brush around {@code center}. */
     public static BlockPos[] brushBounds(ShapeMode mode, BlockPos center, int radius) {
+        if (mode.isTerrain()) return TerrainBrushes.bounds(mode, center, radius);
         int r = Math.max(0, Math.min(radius, MAX_BRUSH_RADIUS));
         return new BlockPos[] {center.offset(-r, mode == ShapeMode.DOME ? 0 : -r, -r), center.offset(r, r, r)};
     }
