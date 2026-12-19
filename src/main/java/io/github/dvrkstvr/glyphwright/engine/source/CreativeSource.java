@@ -5,7 +5,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
-/** Infinite source for the Creative Codex: blocks are created from nothing. */
+/** Infinite source for the Ascended Glyph: blocks are created from nothing. */
 public final class CreativeSource implements BlockSource {
     public static final CreativeSource INSTANCE = new CreativeSource();
 

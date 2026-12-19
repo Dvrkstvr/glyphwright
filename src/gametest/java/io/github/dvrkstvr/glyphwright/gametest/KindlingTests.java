@@ -3,7 +3,7 @@ package io.github.dvrkstvr.glyphwright.gametest;
 
 import io.github.dvrkstvr.glyphwright.Glyphwright;
 import io.github.dvrkstvr.glyphwright.registry.ModItems;
-import io.github.dvrkstvr.glyphwright.tool.RunicTabletItem;
+import io.github.dvrkstvr.glyphwright.tool.DormantGlyphItem;
 import java.util.List;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderSet;
@@ -26,64 +26,64 @@ import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 /**
- * Checks the Runic Tablet → Awakened Tablet step without a person at the enchanting table:
- * the table offers Awakening, and an awakened tablet turns into the next tier.
+ * Checks the Dormant Glyph → Kindled Glyph step without a person at the enchanting table:
+ * the table offers Kindling, and a kindled glyph turns into the next tier.
  * Run with {@code ./gradlew runGameTestServer} (CI does this on every push).
  */
 @GameTestHolder(Glyphwright.MOD_ID)
 @PrefixGameTestTemplate(false)
-public final class AwakeningTests {
-    private AwakeningTests() {}
+public final class KindlingTests {
+    private KindlingTests() {}
 
     private static Registry<Enchantment> enchantments(GameTestHelper helper) {
         return helper.getLevel().registryAccess().registryOrThrow(Registries.ENCHANTMENT);
     }
 
-    /** The enchanting table rolls Awakening for a Runic Tablet at every table level from 1 to 30. */
+    /** The enchanting table rolls Kindling for a Dormant Glyph at every table level from 1 to 30. */
     @GameTest(template = "empty")
-    public static void enchantingTableOffersAwakening(GameTestHelper helper) {
+    public static void enchantingTableOffersKindling(GameTestHelper helper) {
         Registry<Enchantment> registry = enchantments(helper);
-        Holder<Enchantment> awakening = registry.getHolderOrThrow(RunicTabletItem.AWAKENING);
+        Holder<Enchantment> kindling = registry.getHolderOrThrow(DormantGlyphItem.KINDLING);
         HolderSet.Named<Enchantment> table = registry.getTag(EnchantmentTags.IN_ENCHANTING_TABLE).orElseThrow();
-        helper.assertTrue(table.contains(awakening), "Awakening is not in #minecraft:in_enchanting_table");
+        helper.assertTrue(table.contains(kindling), "Kindling is not in #minecraft:in_enchanting_table");
 
-        ItemStack tablet = new ItemStack(ModItems.RUNIC_TABLET.get());
-        helper.assertTrue(tablet.isEnchantable(), "Runic Tablet is not enchantable");
-        helper.assertTrue(tablet.isPrimaryItemFor(awakening), "Runic Tablet is not a primary item for Awakening");
+        ItemStack glyph = new ItemStack(ModItems.DORMANT_GLYPH.get());
+        helper.assertTrue(glyph.isEnchantable(), "Dormant Glyph is not enchantable");
+        helper.assertTrue(glyph.isPrimaryItemFor(kindling), "Dormant Glyph is not a primary item for Kindling");
 
         RandomSource random = RandomSource.create(1234);
         for (int level = 1; level <= 30; level++) {
             for (int roll = 0; roll < 20; roll++) {
-                List<EnchantmentInstance> offer = EnchantmentHelper.selectEnchantment(random, tablet, level, table.stream());
-                boolean found = offer.stream().anyMatch(e -> e.enchantment.is(RunicTabletItem.AWAKENING));
-                helper.assertTrue(found, "Table level " + level + " offered " + offer + " instead of Awakening");
+                List<EnchantmentInstance> offer = EnchantmentHelper.selectEnchantment(random, glyph, level, table.stream());
+                boolean found = offer.stream().anyMatch(e -> e.enchantment.is(DormantGlyphItem.KINDLING));
+                helper.assertTrue(found, "Table level " + level + " offered " + offer + " instead of Kindling");
             }
         }
 
-        // Ordinary tools must never be offered Awakening.
+        // Ordinary tools must never be offered Kindling.
         ItemStack pickaxe = new ItemStack(Items.IRON_PICKAXE);
         for (int roll = 0; roll < 50; roll++) {
             List<EnchantmentInstance> offer = EnchantmentHelper.selectEnchantment(random, pickaxe, 30, table.stream());
-            helper.assertFalse(offer.stream().anyMatch(e -> e.enchantment.is(RunicTabletItem.AWAKENING)),
-                    "An iron pickaxe was offered Awakening");
+            helper.assertFalse(offer.stream().anyMatch(e -> e.enchantment.is(DormantGlyphItem.KINDLING)),
+                    "An iron pickaxe was offered Kindling");
         }
         helper.succeed();
     }
 
-    /** Once enchanted, the tablet becomes an Awakened Tablet in the player's inventory, without the enchantment. */
+    /** Once enchanted, the tablet becomes a Kindled Glyph in the player's inventory, without the enchantment. */
     @GameTest(template = "empty")
-    public static void awakenedTabletTransforms(GameTestHelper helper) {
+    public static void kindledGlyphTransforms(GameTestHelper helper) {
         Player player = helper.makeMockPlayer(GameType.SURVIVAL);
-        ItemStack tablet = new ItemStack(ModItems.RUNIC_TABLET.get());
-        tablet.enchant(enchantments(helper).getHolderOrThrow(RunicTabletItem.AWAKENING), 1);
-        player.getInventory().setItem(3, tablet);
+        ItemStack glyph = new ItemStack(ModItems.DORMANT_GLYPH.get());
+        glyph.enchant(enchantments(helper).getHolderOrThrow(DormantGlyphItem.KINDLING), 1);
+        player.getInventory().setItem(3, glyph);
 
-        tablet.inventoryTick(helper.getLevel(), player, 3, false);
+        glyph.inventoryTick(helper.getLevel(), player, 3, false);
 
         ItemStack result = player.getInventory().getItem(3);
-        helper.assertTrue(result.is(ModItems.AWAKENED_TABLET.get()), "Slot holds " + result + " instead of an Awakened Tablet");
+        helper.assertTrue(result.is(ModItems.KINDLED_GLYPH.get()), "Slot holds " + result + " instead of a Kindled Glyph");
         helper.assertTrue(result.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY).isEmpty(),
-                "Awakened Tablet kept its enchantments");
+                "Kindled Glyph kept its enchantments");
         helper.succeed();
     }
 }

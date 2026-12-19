@@ -8,7 +8,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
-/** Awakened Tablet: the runes now drink experience. */
+/** Kindled Glyph: the runes now drink experience. */
 public final class XpCost implements CostPolicy {
     public static final XpCost INSTANCE = new XpCost();
 
@@ -16,7 +16,7 @@ public final class XpCost implements CostPolicy {
 
     @Override
     public @Nullable Component check(ServerPlayer player, ItemStack tool, int blocks) {
-        long needed = (long) blocks * GlyphwrightConfig.AWAKENED_XP_PER_BLOCK.get();
+        long needed = (long) blocks * GlyphwrightConfig.KINDLED_XP_PER_BLOCK.get();
         return totalXp(player) < needed
                 ? Component.translatable("message.glyphwright.not_enough_xp", needed)
                 : null;
@@ -24,7 +24,7 @@ public final class XpCost implements CostPolicy {
 
     @Override
     public boolean chargeOne(ServerPlayer player, ItemStack tool) {
-        int cost = GlyphwrightConfig.AWAKENED_XP_PER_BLOCK.get();
+        int cost = GlyphwrightConfig.KINDLED_XP_PER_BLOCK.get();
         if (totalXp(player) < cost) return false;
         player.giveExperiencePoints(-cost);
         return true;

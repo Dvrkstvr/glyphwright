@@ -7,10 +7,10 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
-/** Runic Tablet: carving runes is tiring work. */
+/** Dormant Glyph: carving runes is tiring work. */
 public final class HungerCost implements CostPolicy {
     public static final HungerCost INSTANCE = new HungerCost();
-    /** Below this food level the tablet refuses to work, so it can't starve you. */
+    /** Below this food level the glyph refuses to work, so it can't starve you. */
     private static final int MIN_FOOD = 3;
 
     private HungerCost() {}
@@ -25,7 +25,7 @@ public final class HungerCost implements CostPolicy {
     @Override
     public boolean chargeOne(ServerPlayer player, ItemStack tool) {
         if (player.getFoodData().getFoodLevel() < MIN_FOOD) return false;
-        player.causeFoodExhaustion(GlyphwrightConfig.RUNIC_EXHAUSTION_PER_BLOCK.get().floatValue());
+        player.causeFoodExhaustion(GlyphwrightConfig.DORMANT_EXHAUSTION_PER_BLOCK.get().floatValue());
         return true;
     }
 }

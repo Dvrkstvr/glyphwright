@@ -11,5 +11,5 @@
     "L": { "item": "minecraft:lapis_lazuli" },
     "B": { "item": "minecraft:book" }
   },
-  "result": { "id": "glyphwright:runic_tablet", "count": 1 }
+  "result": { "id": "glyphwright:dormant_glyph", "count": 1 }
 }

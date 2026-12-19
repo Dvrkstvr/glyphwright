@@ -18,15 +18,15 @@ import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.level.Level;
 
 /**
- * Tier 1. The only item that can take the Awakening enchantment (see
- * data/glyphwright/enchantment/awakening.json). Once enchanted it turns into an Awakened Tablet.
+ * Tier 1. The only item that can take the Kindling enchantment (see
+ * data/glyphwright/enchantment/kindling.json). Once enchanted it turns into a Kindled Glyph.
  */
-public class RunicTabletItem extends GlyphToolItem {
-    public static final ResourceKey<Enchantment> AWAKENING =
-            ResourceKey.create(Registries.ENCHANTMENT, Glyphwright.id("awakening"));
+public class DormantGlyphItem extends GlyphToolItem {
+    public static final ResourceKey<Enchantment> KINDLING =
+            ResourceKey.create(Registries.ENCHANTMENT, Glyphwright.id("kindling"));
 
-    public RunicTabletItem(Properties properties) {
-        super(ToolTier.RUNIC, properties);
+    public DormantGlyphItem(Properties properties) {
+        super(ToolTier.DORMANT, properties);
     }
 
     @Override
@@ -42,22 +42,22 @@ public class RunicTabletItem extends GlyphToolItem {
     @Override
     public void inventoryTick(ItemStack stack, Level level, Entity entity, int slot, boolean selected) {
         if (level.isClientSide() || !(entity instanceof Player player)) return;
-        if (!isAwakened(stack)) return;
+        if (!isKindled(stack)) return;
         // inventoryTick slot indices are per-compartment; only swap when we can see the exact stack.
         if (player.getInventory().getItem(slot) != stack) return;
 
-        ItemStack awakened = new ItemStack(ModItems.AWAKENED_TABLET.get());
-        awakened.applyComponents(stack.getComponentsPatch());
-        awakened.remove(DataComponents.ENCHANTMENTS);
-        player.getInventory().setItem(slot, awakened);
+        ItemStack kindled = new ItemStack(ModItems.KINDLED_GLYPH.get());
+        kindled.applyComponents(stack.getComponentsPatch());
+        kindled.remove(DataComponents.ENCHANTMENTS);
+        player.getInventory().setItem(slot, kindled);
         level.playSound(null, player.blockPosition(), SoundEvents.ENCHANTMENT_TABLE_USE, SoundSource.PLAYERS, 1f, 0.6f);
-        player.displayClientMessage(Component.translatable("message.glyphwright.awakened"), true);
+        player.displayClientMessage(Component.translatable("message.glyphwright.kindled"), true);
     }
 
-    private static boolean isAwakened(ItemStack stack) {
+    private static boolean isKindled(ItemStack stack) {
         ItemEnchantments enchantments = stack.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY);
         for (Holder<Enchantment> holder : enchantments.keySet()) {
-            if (holder.is(AWAKENING)) return true;
+            if (holder.is(KINDLING)) return true;
         }
         return false;
     }

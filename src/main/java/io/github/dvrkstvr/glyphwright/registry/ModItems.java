@@ -3,7 +3,7 @@ package io.github.dvrkstvr.glyphwright.registry;
 
 import io.github.dvrkstvr.glyphwright.Glyphwright;
 import io.github.dvrkstvr.glyphwright.tool.GlyphToolItem;
-import io.github.dvrkstvr.glyphwright.tool.RunicTabletItem;
+import io.github.dvrkstvr.glyphwright.tool.DormantGlyphItem;
 import io.github.dvrkstvr.glyphwright.tool.ToolTier;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Rarity;
@@ -14,20 +14,28 @@ public final class ModItems {
     public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(Glyphwright.MOD_ID);
 
     /** Tier 1: crafted from vanilla items, costs hunger. */
-    public static final DeferredItem<RunicTabletItem> RUNIC_TABLET = ITEMS.register("runic_tablet",
-            () -> new RunicTabletItem(new Item.Properties().stacksTo(1)));
+    public static final DeferredItem<DormantGlyphItem> DORMANT_GLYPH = ITEMS.register("dormant_glyph",
+            () -> new DormantGlyphItem(new Item.Properties().stacksTo(1)));
 
-    /** Tier 2: a Runic Tablet that received the Awakening enchantment, costs XP. */
-    public static final DeferredItem<GlyphToolItem> AWAKENED_TABLET = ITEMS.register("awakened_tablet",
-            () -> new GlyphToolItem(ToolTier.AWAKENED, new Item.Properties().stacksTo(1).rarity(Rarity.UNCOMMON)));
+    /** Tier 2: a Dormant Glyph that received the Kindling enchantment, costs XP. */
+    public static final DeferredItem<GlyphToolItem> KINDLED_GLYPH = ITEMS.register("kindled_glyph",
+            () -> new GlyphToolItem(ToolTier.KINDLED, new Item.Properties().stacksTo(1).rarity(Rarity.UNCOMMON)));
 
     /** Tier 3: the tech device, costs FE only, accepts upgrade modules. */
-    public static final DeferredItem<GlyphToolItem> ARCANE_ENGINE = ITEMS.register("arcane_engine",
-            () -> new GlyphToolItem(ToolTier.ARCANE, new Item.Properties().stacksTo(1).rarity(Rarity.RARE)));
+    public static final DeferredItem<GlyphToolItem> EMPOWERED_GLYPH = ITEMS.register("empowered_glyph",
+            () -> new GlyphToolItem(ToolTier.EMPOWERED, new Item.Properties().stacksTo(1).rarity(Rarity.RARE)));
 
-    /** Creative: no costs, generates blocks, everything unlocked. */
-    public static final DeferredItem<GlyphToolItem> CREATIVE_CODEX = ITEMS.register("creative_codex",
-            () -> new GlyphToolItem(ToolTier.CREATIVE, new Item.Properties().stacksTo(1).rarity(Rarity.EPIC)));
+    /** Ascended (creative): no costs, generates blocks, everything unlocked. */
+    public static final DeferredItem<GlyphToolItem> ASCENDED_GLYPH = ITEMS.register("ascended_glyph",
+            () -> new GlyphToolItem(ToolTier.ASCENDED, new Item.Properties().stacksTo(1).rarity(Rarity.EPIC)));
+
+    static {
+        // Items were renamed in 0.6.0; keep tools from older worlds instead of deleting them.
+        ITEMS.addAlias(Glyphwright.id("runic_tablet"), Glyphwright.id("dormant_glyph"));
+        ITEMS.addAlias(Glyphwright.id("awakened_tablet"), Glyphwright.id("kindled_glyph"));
+        ITEMS.addAlias(Glyphwright.id("arcane_engine"), Glyphwright.id("empowered_glyph"));
+        ITEMS.addAlias(Glyphwright.id("creative_codex"), Glyphwright.id("ascended_glyph"));
+    }
 
     private ModItems() {}
 }

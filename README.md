@@ -1,7 +1,7 @@
 # Glyphwright
 
 A survival-friendly building tool for **NeoForge 1.21.1** (made with All the Mods 10 in mind).
-It starts as a runic stone tablet and grows into an arcane machine.
+It starts as a dormant stone glyph and is kindled, empowered and finally ascended as you progress.
 
 > Working name. Easy to change: `mod_id` in `gradle.properties`, the package name, and the asset folder.
 
@@ -9,10 +9,10 @@ It starts as a runic stone tablet and grows into an arcane machine.
 
 | Tier | How you get it | Extra cost per block | Blocks per action |
 |---|---|---|---|
-| **Runic Tablet** | Crafting table: stone, lapis, book (vanilla only) | Hunger | 16 |
-| **Awakened Tablet** | Enchant a Runic Tablet with *Awakening* at an enchanting table | XP | 64 |
-| **Arcane Engine** | Crafted from an Awakened Tablet (placeholder recipe) | FE only | 256 |
-| **Creative Codex** | Creative tab only | Nothing, makes blocks | 32,768 |
+| **Dormant Glyph** | Crafting table: stone, lapis, book (vanilla only) | Hunger | 16 |
+| **Kindled Glyph** | Enchant a Dormant Glyph with *Kindling* at an enchanting table | XP | 64 |
+| **Empowered Glyph** | Crafted from a Kindled Glyph (placeholder recipe) | FE only | 256 |
+| **Ascended Glyph** | Creative tab only | Nothing, makes blocks | 32,768 |
 
 Survival tiers always use real blocks from your inventory. Hunger, XP and FE are paid on top.
 All limits and costs are in the server config (`glyphwright-server.toml`).

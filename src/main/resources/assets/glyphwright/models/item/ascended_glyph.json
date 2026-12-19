@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:item/handheld",
   "textures": {
-    "layer0": "glyphwright:item/arcane_engine"
+    "layer0": "glyphwright:item/ascended_glyph"
   }
 }

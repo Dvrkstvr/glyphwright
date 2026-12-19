@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:item/handheld",
   "textures": {
-    "layer0": "glyphwright:item/runic_tablet"
+    "layer0": "glyphwright:item/dormant_glyph"
   }
 }
