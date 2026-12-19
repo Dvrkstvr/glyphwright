@@ -33,6 +33,7 @@ public final class Glyphwright {
         modBus.addListener(ModNetwork::register);
 
         container.registerConfig(ModConfig.Type.SERVER, GlyphwrightConfig.SPEC);
+        container.registerConfig(ModConfig.Type.CLIENT, GlyphwrightClientConfig.SPEC);
 
         BuildEngine.registerEvents(NeoForge.EVENT_BUS);
     }

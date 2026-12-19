@@ -1,0 +1,101 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package io.github.dvrkstvr.glyphwright.client;
+
+import io.github.dvrkstvr.glyphwright.Glyphwright;
+import io.github.dvrkstvr.glyphwright.GlyphwrightClientConfig;
+import io.github.dvrkstvr.glyphwright.engine.Shapes;
+import java.util.ArrayList;
+import java.util.List;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.network.chat.Component;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
+import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
+
+/**
+ * A small hint block left of the hotbar while you hold a tool: current shape, the block it will
+ * place and how many you have, what the next click does, and the sneak controls.
+ * Turn it off with {@code hud.showHints} in glyphwright-client.toml.
+ */
+@EventBusSubscriber(modid = Glyphwright.MOD_ID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
+public final class ToolHintOverlay {
+    private static final int LINE_HEIGHT = 10;
+    /** Hotbar half-width (91) plus room for the off-hand slot. */
+    private static final int HOTBAR_CLEARANCE = 91 + 32;
+
+    private ToolHintOverlay() {}
+
+    @SubscribeEvent
+    public static void register(RegisterGuiLayersEvent event) {
+        event.registerAbove(VanillaGuiLayers.HOTBAR, Glyphwright.id("tool_hints"), ToolHintOverlay::render);
+    }
+
+    private static void render(GuiGraphics graphics, DeltaTracker delta) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.options.hideGui || mc.player == null || mc.player.isSpectator()) return;
+        if (!GlyphwrightClientConfig.SHOW_HINTS.get()) return;
+        ToolPreview preview = ToolPreview.current(mc);
+        if (preview == null) return;
+
+        List<Component> lines = lines(preview);
+        Font font = mc.font;
+        int right = graphics.guiWidth() / 2 - HOTBAR_CLEARANCE;
+        int y = graphics.guiHeight() - 4 - lines.size() * LINE_HEIGHT;
+        for (Component line : lines) {
+            int x = Math.max(2, right - font.width(line));
+            graphics.drawString(font, line, x, y, 0xFFFFFF, true);
+            y += LINE_HEIGHT;
+        }
+    }
+
+    static List<Component> lines(ToolPreview p) {
+        List<Component> out = new ArrayList<>();
+
+        // Shape and block.
+        Component blockPart;
+        if (p.block() == null) {
+            blockPart = Component.translatable("hud.glyphwright.no_block").withStyle(ChatFormatting.GRAY);
+        } else if (p.free()) {
+            blockPart = p.block().getDescription().copy().withStyle(ChatFormatting.WHITE);
+        } else {
+            blockPart = Component.translatable("hud.glyphwright.block_count", p.block().getDescription(), p.affordable())
+                    .withStyle(ChatFormatting.WHITE);
+        }
+        out.add(Component.empty()
+                .append(p.shape().displayName().copy().withStyle(ChatFormatting.GOLD))
+                .append(Component.literal(" · ").withStyle(ChatFormatting.DARK_GRAY))
+                .append(blockPart));
+
+        // What the next right-click does.
+        Shapes.Plan plan = p.plan();
+        if (plan == null) {
+            out.add(Component.translatable("hud.glyphwright.click_set_start").withStyle(ChatFormatting.AQUA));
+        } else if (plan.refused()) {
+            String key = switch (plan.problem()) {
+                case TOO_MANY_BLOCKS -> "hud.glyphwright.too_many";
+                case TOO_LARGE_AREA -> "hud.glyphwright.too_far";
+                default -> "hud.glyphwright.not_loaded";
+            };
+            out.add(Component.translatable(key, p.tool().tier().maxBlocks()).withStyle(ChatFormatting.RED));
+        } else if (p.block() == null) {
+            out.add(Component.translatable("hud.glyphwright.need_block").withStyle(ChatFormatting.RED));
+        } else if (p.missingBlocks()) {
+            out.add(Component.translatable("hud.glyphwright.missing", plan.positions().size(), p.affordable())
+                    .withStyle(ChatFormatting.RED));
+        } else {
+            out.add(Component.translatable("hud.glyphwright.click_build", plan.positions().size())
+                    .withStyle(ChatFormatting.AQUA));
+        }
+
+        // Sneak controls.
+        out.add(Component.translatable(p.anchor() == null ? "hud.glyphwright.sneak_undo" : "hud.glyphwright.sneak_clear")
+                .withStyle(ChatFormatting.GRAY));
+        return out;
+    }
+}
