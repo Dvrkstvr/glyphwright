@@ -2,8 +2,10 @@
 package io.github.dvrkstvr.glyphwright;
 
 import com.mojang.logging.LogUtils;
+import io.github.dvrkstvr.glyphwright.blueprint.DesignMode;
 import io.github.dvrkstvr.glyphwright.engine.BuildEngine;
 import io.github.dvrkstvr.glyphwright.network.ModNetwork;
+import io.github.dvrkstvr.glyphwright.registry.ModAttachments;
 import io.github.dvrkstvr.glyphwright.registry.ModCapabilities;
 import io.github.dvrkstvr.glyphwright.registry.ModCreativeTabs;
 import io.github.dvrkstvr.glyphwright.registry.ModDataComponents;
@@ -27,6 +29,7 @@ public final class Glyphwright {
 
     public Glyphwright(IEventBus modBus, ModContainer container) {
         ModDataComponents.REGISTER.register(modBus);
+        ModAttachments.REGISTER.register(modBus);
         ModItems.ITEMS.register(modBus);
         ModCreativeTabs.TABS.register(modBus);
         modBus.addListener(ModCapabilities::register);
@@ -36,6 +39,7 @@ public final class Glyphwright {
         container.registerConfig(ModConfig.Type.CLIENT, GlyphwrightClientConfig.SPEC);
 
         BuildEngine.registerEvents(NeoForge.EVENT_BUS);
+        DesignMode.registerEvents(NeoForge.EVENT_BUS);
     }
 
     public static ResourceLocation id(String path) {
