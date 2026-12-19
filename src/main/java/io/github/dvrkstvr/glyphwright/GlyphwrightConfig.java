@@ -15,6 +15,13 @@ public final class GlyphwrightConfig {
             .comment("How many build actions each player can undo.")
             .defineInRange("engine.undoHistory", 16, 0, 256);
 
+    public static final ModConfigSpec.IntValue BRUSH_RANGE = BUILDER
+            .comment("How far away (in blocks) brushes can reach.")
+            .defineInRange("brushes.range", 64, 4, 256);
+    public static final ModConfigSpec.IntValue BRUSH_MAX_RADIUS = BUILDER
+            .comment("Largest brush radius players can pick (the tier's block limit still applies).")
+            .defineInRange("brushes.maxRadius", 8, 1, 32);
+
     public static final ModConfigSpec.IntValue RUNIC_MAX_BLOCKS = BUILDER
             .comment("Most blocks a Runic Tablet can place in one action.")
             .defineInRange("tiers.runic.maxBlocks", 16, 1, 1_000_000);

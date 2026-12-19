@@ -76,6 +76,7 @@ public final class Shapes {
             case WALL -> Math.max(spanX, spanZ) * spanY;
             case FLOOR, FILL -> spanX * spanY * spanZ;
             case BOX -> Math.min(spanX * spanY * spanZ, 2 * (spanX * spanY + spanY * spanZ + spanX * spanZ));
+            case BALL, DOME -> throw new IllegalArgumentException("Brushes are planned with Shapes.brush");
         };
         if (scan > scanLimit(max)) return Plan.refused(Problem.TOO_LARGE_AREA);
 
@@ -96,6 +97,7 @@ public final class Shapes {
                     }
                 }
             }
+            case BALL, DOME -> throw new IllegalArgumentException("Brushes are planned with Shapes.brush");
             case FLOOR, FILL, BOX -> {
                 boolean hollow = mode == ShapeMode.BOX;
                 for (int y = minY; y <= maxY; y++) {
@@ -112,6 +114,37 @@ public final class Shapes {
             }
         }
         return new Plan(List.copyOf(out), Problem.NONE);
+    }
+
+    /** Most radius any brush may have, whatever the config says. */
+    public static final int MAX_BRUSH_RADIUS = 32;
+
+    /**
+     * A brush shape around {@code center}: a ball, or a dome (the half at and above the centre).
+     * Filled bottom to top so builds grow from the ground. Same too-big rule as {@link #plan}.
+     */
+    public static Plan brush(ShapeMode mode, BlockPos center, int radius, int max, Predicate<BlockPos> keep) {
+        int r = Math.max(0, Math.min(radius, MAX_BRUSH_RADIUS));
+        // r*r + r rounds the ball outward a little, so small balls look round instead of like a plus sign.
+        int limit = r * r + r;
+        int minDy = mode == ShapeMode.DOME ? 0 : -r;
+        List<BlockPos> out = new ArrayList<>();
+        for (int dy = minDy; dy <= r; dy++) {
+            for (int dz = -r; dz <= r; dz++) {
+                for (int dx = -r; dx <= r; dx++) {
+                    if (dx * dx + dy * dy + dz * dz > limit) continue;
+                    BlockPos p = center.offset(dx, dy, dz);
+                    if (keep.test(p) && !add(out, p, max)) return Plan.refused(Problem.TOO_MANY_BLOCKS);
+                }
+            }
+        }
+        return new Plan(List.copyOf(out), Problem.NONE);
+    }
+
+    /** The bounding corners {min, max} of a brush around {@code center}. */
+    public static BlockPos[] brushBounds(ShapeMode mode, BlockPos center, int radius) {
+        int r = Math.max(0, Math.min(radius, MAX_BRUSH_RADIUS));
+        return new BlockPos[] {center.offset(-r, mode == ShapeMode.DOME ? 0 : -r, -r), center.offset(r, r, r)};
     }
 
     /** The far corner the shape really uses: a floor stays at the start point's height. */

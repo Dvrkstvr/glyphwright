@@ -45,5 +45,16 @@
   "hud.glyphwright.not_loaded": "Part of the shape is in unloaded land",
   "hud.glyphwright.sneak_undo": "Sneak+scroll: shape · Sneak+right-click: undo",
   "hud.glyphwright.sneak_clear": "Sneak+scroll: shape · Sneak+right-click: clear start",
-  "hud.glyphwright.aim": "Aim at a block to build"
+  "hud.glyphwright.aim": "Aim at a block to build",
+  "shape.glyphwright.ball": "Ball brush",
+  "shape.glyphwright.dome": "Dome brush",
+  "hud.glyphwright.brush": "%s r%s",
+  "hud.glyphwright.out_of_range": "Aim at a block within brush range",
+  "hud.glyphwright.radius_keys": "%s / %s: brush radius",
+  "message.glyphwright.radius": "Brush radius: %s",
+  "message.glyphwright.out_of_range": "Nothing in brush range.",
+  "tooltip.glyphwright.radius": "Brush radius: %s",
+  "key.categories.glyphwright": "Glyphwright",
+  "key.glyphwright.radius_up": "Brush radius +",
+  "key.glyphwright.radius_down": "Brush radius −"
 }
