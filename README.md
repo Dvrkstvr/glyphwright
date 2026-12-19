@@ -43,3 +43,8 @@ AE2 / Refined Storage link, schematic import, and the Projects workflow (Design 
 ## License
 
 GPL-3.0-or-later. See [LICENSE](LICENSE).
+
+## Releases
+
+Push a version tag (for example `git tag v0.1.0 && git push origin v0.1.0`). GitHub Actions builds the
+jar with that version and attaches it to a GitHub Release, ready to drop into a server's `mods` folder.
