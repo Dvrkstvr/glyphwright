@@ -46,5 +46,41 @@ GPL-3.0-or-later. See [LICENSE](LICENSE).
 
 ## Releases
 
-Push a version tag (for example `git tag v0.1.0 && git push origin v0.1.0`). GitHub Actions builds the
-jar with that version and attaches it to a GitHub Release, ready to drop into a server's `mods` folder.
+Bump `mod_version` in `gradle.properties` and merge to `main`. GitHub Actions builds the jar, tags
+`v<version>` and attaches the jar to a GitHub Release, ready to drop into a server's `mods` folder.
+Pushing a `v*` tag by hand works too.
+
+## Playing with auto-updates
+
+Your game needs Glyphwright installed (it adds items and rendering), but a launcher pre-launch command can
+keep it up to date: every time you press Play, it checks the latest release and swaps in the new jar.
+If it fails (offline, GitHub down), the game still starts.
+
+### Prism Launcher (recommended) or MultiMC
+
+1. Install **All the Mods 10** (Add Instance → CurseForge), same version as the server.
+2. Right-click the instance → Edit → Settings → **Custom commands** → enable, and set **Pre-launch command** to:
+
+   ```
+   powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://raw.githubusercontent.com/Dvrkstvr/glyphwright/main/tools/update-glyphwright.ps1 | iex"
+   ```
+
+3. Press Play.
+
+### ATLauncher and Modrinth App
+
+Both have per-instance launch commands (ATLauncher: instance Settings → Commands → Pre-launch command;
+Modrinth App: instance Settings → Launch hooks → Pre-launch). They don't tell the script where the instance is,
+so pass your instance's `mods` folder (replace the path):
+
+```
+powershell -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((irm https://raw.githubusercontent.com/Dvrkstvr/glyphwright/main/tools/update-glyphwright.ps1))) 'C:\path\to\instance\mods'"
+```
+
+### CurseForge app
+
+No pre-launch commands. Download the jar from [Releases](https://github.com/Dvrkstvr/glyphwright/releases)
+and drop it into the instance's `mods` folder by hand.
+
+> The command downloads and runs `tools/update-glyphwright.ps1` from this repository's `main` branch on each launch.
+> Windows only for now.
